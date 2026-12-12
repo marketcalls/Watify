@@ -37,6 +37,7 @@ def init_db() -> None:
     SQLModel.metadata.create_all(engine)
     _add_missing_columns()
     _add_unique_indexes()
+    _backfill_history()
 
 
 def _retire_old_api_key_table() -> None:
@@ -66,6 +67,7 @@ def _add_missing_columns() -> None:
             ("idempotency_key", "VARCHAR(128)"),
             ("body_hash", "VARCHAR(64)"),
             ("approved_at", "DATETIME"),
+            ("group_name", "VARCHAR(80)"),
         ],
     }
     with engine.begin() as conn:
@@ -74,6 +76,25 @@ def _add_missing_columns() -> None:
             for name, ddl in cols:
                 if name not in have:
                     conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {name} {ddl}"))
+
+
+def _backfill_history() -> None:
+    """Give every old job its group's name and every old recipient row its own
+    copy of the contact's name and number, so later edits and deletes of groups
+    and contacts cannot change what the history shows. Safe to run on every
+    start: it only fills what is empty."""
+    with engine.begin() as conn:
+        conn.execute(text(
+            "UPDATE send_job SET group_name = (SELECT name FROM friend_group WHERE friend_group.id = send_job.group_id) "
+            "WHERE group_name IS NULL"
+        ))
+        conn.execute(text(
+            "UPDATE send_attempt SET "
+            "phone_e164 = COALESCE(phone_e164, (SELECT phone_e164 FROM contact WHERE contact.id = send_attempt.contact_id)), "
+            "contact_name = COALESCE(contact_name, (SELECT name FROM contact WHERE contact.id = send_attempt.contact_id)) "
+            "WHERE (phone_e164 IS NULL OR contact_name IS NULL) "
+            "AND EXISTS (SELECT 1 FROM contact WHERE contact.id = send_attempt.contact_id)"
+        ))
 
 
 def _add_unique_indexes() -> None:

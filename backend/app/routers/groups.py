@@ -5,9 +5,11 @@ body `{"error": "group_full", "max": 20}` so the frontend can disable
 its Add Contact UI deterministically.
 """
 
+import logging
 import threading
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
+from sqlalchemy import update
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, func, select
 
@@ -36,6 +38,8 @@ router = APIRouter(prefix="/api/groups", tags=["groups"])
 
 # One process, one writer for the check-then-insert paths: without it two
 # parallel adds can both see room in a full group.
+log = logging.getLogger(__name__)
+
 _contacts_lock = threading.Lock()
 
 
@@ -141,6 +145,7 @@ def update_group(
     grp.name = name
     try:
         session.add(grp)
+        session.execute(update(SendJob).where(SendJob.group_id == group_id).values(group_name=name))
         session.commit()
     except IntegrityError:
         session.rollback()
@@ -161,40 +166,35 @@ def delete_group(
     session: Session = Depends(get_session),
 ) -> Response:
     grp = _get_group_or_404(session, group_id)
-    if _principal(request) is not None:
-        live = session.exec(
-            select(SendJob.id).where(
-                SendJob.group_id == group_id,
-                SendJob.status.in_([JobStatus.awaiting_approval, JobStatus.pending, JobStatus.scheduled, JobStatus.running]),
-            )
-        ).first()
-        if live is not None:
-            raise HTTPException(
-                status_code=409,
-                detail={
-                    "error": "group_has_active_jobs",
-                    "detail": "Cancel or wait for this group's pending messages first.",
-                },
-            )
-
-    # Cancel any APScheduler entries before the cascade wipes the SendJob rows.
-    # APScheduler has its own table with no FK to send_job, so it would not be
-    # cleaned up by SQLAlchemy's cascade.
-    pending_jobs = session.exec(
+    # Website and keys alike: a group with a message still waiting, held or
+    # being sent cannot go. Cancel or wait for those first.
+    live = session.exec(
         select(SendJob.id).where(
             SendJob.group_id == group_id,
-            SendJob.status.in_([JobStatus.pending, JobStatus.scheduled]),
+            SendJob.status.in_([JobStatus.awaiting_approval, JobStatus.pending, JobStatus.scheduled, JobStatus.running]),
         )
     ).all()
-    scheduler = get_scheduler()
-    for job_id in pending_jobs:
-        try:
-            scheduler.remove_job(aps_job_id(job_id))
-        except Exception:  # noqa: BLE001 — job may have already fired
-            pass
+    if live:
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "error": "group_has_active_jobs",
+                "detail": f"This group has {len(live)} message job(s) waiting, held or running. Cancel or wait for them first.",
+                "jobs": list(live)[:20],
+            },
+        )
 
+    # The send history stays. Name the group on its jobs, then detach them: a
+    # negative group_id can never match a real group (ids are reused by SQLite
+    # once the newest group is deleted, which would otherwise hand the old jobs
+    # to the next new group).
+    kept = session.exec(select(func.count()).select_from(SendJob).where(SendJob.group_id == group_id)).one()
+    session.execute(
+        update(SendJob).where(SendJob.group_id == group_id).values(group_name=grp.name, group_id=-group_id)
+    )
     session.delete(grp)
     session.commit()
+    log.info("group %r deleted; %d past job(s) kept in the history", grp.name, kept)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 

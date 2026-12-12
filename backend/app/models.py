@@ -40,9 +40,12 @@ class FriendGroup(SQLModel, table=True):
         back_populates="group",
         sa_relationship_kwargs={"cascade": "all, delete-orphan"},
     )
+    # Deleting a group never deletes its send history. The jobs are detached
+    # (group_id turned negative, see routers/groups.delete_group) and keep a
+    # copy of the group's name, so the ORM must leave them alone here.
     jobs: list["SendJob"] = Relationship(
         back_populates="group",
-        sa_relationship_kwargs={"cascade": "all, delete-orphan"},
+        sa_relationship_kwargs={"cascade": "save-update, merge", "passive_deletes": "all"},
     )
 
 
@@ -77,6 +80,9 @@ class SendJob(SQLModel, table=True):
     idempotency_key: str | None = Field(default=None, max_length=128)
     body_hash: str | None = Field(default=None, max_length=64)
     approved_at: datetime | None = None
+    # The group's name when the job was made (kept up to date while the group
+    # exists), so History still names it after the group is deleted.
+    group_name: str | None = Field(default=None, max_length=80)
 
     group: FriendGroup | None = Relationship(back_populates="jobs")
     attempts: list["SendAttempt"] = Relationship(

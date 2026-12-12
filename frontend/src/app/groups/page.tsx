@@ -4,6 +4,7 @@ import { useEffect, useId, useState } from "react";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import EmptyState from "@/components/EmptyState";
 import BulkAddModal from "@/components/groups/BulkAddModal";
+import { toast } from "@/components/Toaster";
 import RequireAuth from "@/components/RequireAuth";
 import { useGroupDetail } from "@/hooks/useGroupDetail";
 import { useGroups } from "@/hooks/useGroups";
@@ -132,8 +133,17 @@ function GroupsInner() {
             <GroupDetailPanel
               groupId={selectedId}
               onDelete={async () => {
-                await deleteGroup(selectedId);
-                setSelectedId(null);
+                try {
+                  await deleteGroup(selectedId);
+                  setSelectedId(null);
+                } catch (e) {
+                  const body = (e as { body?: { error?: string; detail?: string } }).body;
+                  toast.error(
+                    body?.error === "group_has_active_jobs"
+                      ? "This group still has messages waiting or being sent. Cancel them on the History page first."
+                      : "Could not delete the group."
+                  );
+                }
               }}
             />
           )}
@@ -328,7 +338,8 @@ function GroupDetailPanel({
       >
         <p>
           This removes the group and its {detail.contacts.length}{" "}
-          {detail.contacts.length === 1 ? "contact" : "contacts"}. It cannot be undone.
+          {detail.contacts.length === 1 ? "contact" : "contacts"}. It cannot be undone. Messages
+          already sent stay in the History page.
         </p>
       </ConfirmDialog>
 

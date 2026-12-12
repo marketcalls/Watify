@@ -259,6 +259,8 @@ export type SendJobRead = {
   id: number;
   group_id: number;
   group_name: string;
+  // The group has since been deleted; group_name is the name it had.
+  group_deleted?: boolean;
   message_preview: string;
   status: JobStatus;
   scheduled_at: string | null;

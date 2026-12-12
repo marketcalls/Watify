@@ -1,0 +1,163 @@
+[
+ {
+  "id": "R-01",
+  "tier": "M",
+  "desc": "renaming and changing a contact's number does not rewrite a past job's recipients",
+  "result": "PASS",
+  "actual": "200 ['Asha', 'Ravi'] 91XXXXXX0001 91XXXXXX0002"
+ },
+ {
+  "id": "R-02",
+  "tier": "M",
+  "desc": "deleting a contact does not blank or drop them from a past job",
+  "result": "PASS",
+  "actual": "200 ['Asha', 'Ravi']"
+ },
+ {
+  "id": "R-03",
+  "tier": "M",
+  "desc": "a new contact that reuses a deleted contact's id does not take over the old record",
+  "result": "PASS",
+  "actual": "['Asha', 'Ravi']"
+ },
+ {
+  "id": "R-04",
+  "tier": "M",
+  "desc": "the website cannot delete a group that has a scheduled job (409 group_has_active_jobs)",
+  "result": "PASS",
+  "actual": "409 {'error': 'group_has_active_jobs', 'detail': 'This group has 1 message job(s) waiting, held or running. Cancel or wait for them first.', 'jobs': [3]}"
+ },
+ {
+  "id": "R-05",
+  "tier": "M",
+  "desc": "...and the scheduled job is still there afterwards",
+  "result": "PASS",
+  "actual": "200"
+ },
+ {
+  "id": "R-06",
+  "tier": "M",
+  "desc": "the website cannot delete a group while a job is running",
+  "result": "PASS",
+  "actual": "409"
+ },
+ {
+  "id": "R-07",
+  "tier": "S",
+  "desc": "a key cannot either (409 group_has_active_jobs, unchanged)",
+  "result": "PASS",
+  "actual": "409"
+ },
+ {
+  "id": "R-08",
+  "tier": "M",
+  "desc": "a group with only finished/cancelled jobs can be deleted",
+  "result": "PASS",
+  "actual": "204"
+ },
+ {
+  "id": "R-09",
+  "tier": "M",
+  "desc": "deleting the group does not delete its jobs: they still appear in the job list",
+  "result": "PASS",
+  "actual": "200 have=[2, 3]"
+ },
+ {
+  "id": "R-10",
+  "tier": "M",
+  "desc": "a deleted group's job still opens, with its message and its recipient results",
+  "result": "PASS",
+  "actual": "200"
+ },
+ {
+  "id": "R-11",
+  "tier": "M",
+  "desc": "the job still says which group it was (name kept)",
+  "result": "PASS",
+  "actual": "Beta"
+ },
+ {
+  "id": "R-12",
+  "tier": "S",
+  "desc": "the job says its group was deleted (group_deleted)",
+  "result": "PASS",
+  "actual": "True"
+ },
+ {
+  "id": "R-13",
+  "tier": "M",
+  "desc": "the recipient's name and number survive the group delete",
+  "result": "PASS",
+  "actual": "{'id': 3, 'contact_id': 3, 'contact_name': 'Bala', 'contact_phone_redacted': '91XXXXXX0003', 'status': 'failed', 'sent_at': None, 'error': 'wa_not_ready:disconnected', 'message_id': None}"
+ },
+ {
+  "id": "R-14",
+  "tier": "S",
+  "desc": "a key with jobs:read can still read it",
+  "result": "PASS",
+  "actual": "200"
+ },
+ {
+  "id": "R-15",
+  "tier": "M",
+  "desc": "a new group that gets the deleted group's id does not adopt its old jobs",
+  "result": "PASS",
+  "actual": "new group id=4 old id=4; job says 'Delta'"
+ },
+ {
+  "id": "R-16",
+  "tier": "M",
+  "desc": "the new group's own job list is empty",
+  "result": "PASS",
+  "actual": "200 0"
+ },
+ {
+  "id": "R-17",
+  "tier": "S",
+  "desc": "the new group deletes freely (old jobs do not hold it)",
+  "result": "PASS",
+  "actual": "204"
+ },
+ {
+  "id": "R-18",
+  "tier": "S",
+  "desc": "messages already sent still count toward the 24-hour cap after their group is deleted",
+  "result": "PASS",
+  "actual": "3 vs 3"
+ },
+ {
+  "id": "R-19",
+  "tier": "S",
+  "desc": "sending to a deleted group is 404",
+  "result": "PASS",
+  "actual": "404"
+ },
+ {
+  "id": "R-20",
+  "tier": "S",
+  "desc": "the job list returns every job, deleted groups included (nothing missing)",
+  "result": "PASS",
+  "actual": "5"
+ },
+ {
+  "id": "R-21",
+  "tier": "S",
+  "desc": "after upgrading, every old recipient row carries its own name and number (backfilled)",
+  "result": "PASS",
+  "actual": "rows without a snapshot: 0"
+ },
+ {
+  "id": "R-22",
+  "tier": "S",
+  "desc": "after upgrading, every old job carries its group's name",
+  "result": "PASS",
+  "actual": "jobs without a group name: 0"
+ },
+ {
+  "id": "R-23",
+  "tier": "M",
+  "desc": "the upgraded backend starts and serves the old database",
+  "result": "PASS",
+  "actual": ""
+ }
+]

@@ -46,7 +46,7 @@ phone and never sees the QR code or pair code.
 | `groups:read` | List and view groups, and the do-not-message list. Phone numbers are shown hidden (`91XXXXXX3210`) unless the key also has `contacts:read`. |
 | `contacts:read` | See full phone numbers. |
 | `groups:write` | Create and rename groups. |
-| `groups:delete` | Delete groups. A key cannot delete a group that still has waiting messages (`409 group_has_active_jobs`). |
+| `groups:delete` | Delete groups. Nobody can delete a group that still has waiting, held or running messages (`409 group_has_active_jobs`); the history of past sends is kept. |
 | `contacts:write` | Add, bulk-add, change, remove and sync contacts. |
 | `jobs:read` | List jobs and see per-recipient results. |
 | `jobs:cancel` | Cancel jobs **created by the same key** (`403 not_your_job` otherwise). |
@@ -67,7 +67,7 @@ A request without the needed scope gets `403 insufficient_scope` and the scope's
 | `POST /api/groups` | groups:write | `{"name": "Bootcamp Jan"}` returns 201, or `409 group_name_taken`. |
 | `GET /api/groups/{id}` | groups:read | A group with its contacts. |
 | `PATCH /api/groups/{id}` | groups:write | `{"name": "..."}` renames. |
-| `DELETE /api/groups/{id}` | groups:delete | Deletes the group and its contacts. 204. |
+| `DELETE /api/groups/{id}` | groups:delete | Deletes the group and its contacts; 204. **The send history is kept**: its jobs stay in `GET /api/jobs` with `group_deleted: true` and the group's old name, and every recipient's name and number as they were. A group with a held, waiting or running job cannot be deleted, by a key or on the website (`409 group_has_active_jobs`, with the job ids). |
 | `POST /api/groups/{id}/contacts` | contacts:write | `{"name": "Asha", "phone": "+919876543210"}`. `409 duplicate_contact` if the number is already in the group. |
 | `POST /api/groups/{id}/contacts/bulk` | contacts:write | `{"contacts": [...]}` up to 20; skips numbers already there. |
 | `PATCH /api/groups/{id}/contacts/{cid}` | contacts:write | Change `name` and/or `phone`. |

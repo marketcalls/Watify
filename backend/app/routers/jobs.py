@@ -68,6 +68,8 @@ class SendJobRead(BaseModel):
     id: int
     group_id: int
     group_name: str
+    # True when the group has since been deleted; group_name is then the name it had.
+    group_deleted: bool = False
     message_preview: str
     status: JobStatus
     scheduled_at: UtcDatetime | None
@@ -136,12 +138,14 @@ def _job_counts(session: Session, job_id: int, job: SendJob | None = None) -> Jo
 
 
 def _job_to_read(
-    session: Session, job: SendJob, *, group_name: str
+    session: Session, job: SendJob, *, group_name: str | None
 ) -> SendJobRead:
+    deleted = job.group_id is None or job.group_id < 1 or group_name is None
     return SendJobRead(
         id=job.id,
         group_id=job.group_id,
-        group_name=group_name,
+        group_name=group_name or job.group_name or "(deleted group)",
+        group_deleted=deleted,
         message_preview=(job.message[:80] + "...") if len(job.message) > 80 else job.message,
         status=job.status,
         scheduled_at=job.scheduled_at,
@@ -301,6 +305,7 @@ def create_send(
 
         job = SendJob(
             group_id=body.group_id,
+            group_name=group.name,
             message=body.message,
             status=JobStatus.awaiting_approval if principal is not None else status_val,
             scheduled_at=scheduled_at,
@@ -391,7 +396,7 @@ def approve_job(job_id: int, session: Session = Depends(get_session)) -> SendJob
     session.refresh(job)
     _schedule_job(session, job, run_at)
     group = session.get(FriendGroup, job.group_id)
-    return _job_to_read(session, job, group_name=group.name if group else "")
+    return _job_to_read(session, job, group_name=group.name if group else None)
 
 
 @router.post("/api/jobs/{job_id}/reject", response_model=SendJobRead)
@@ -412,7 +417,7 @@ def reject_job(job_id: int, session: Session = Depends(get_session)) -> SendJobR
     session.commit()
     session.refresh(job)
     group = session.get(FriendGroup, job.group_id)
-    return _job_to_read(session, job, group_name=group.name if group else "")
+    return _job_to_read(session, job, group_name=group.name if group else None)
 
 
 @router.get("/api/jobs", response_model=list[SendJobRead], dependencies=[Depends(scope("jobs:read"))])
@@ -425,7 +430,7 @@ def list_jobs(
 ) -> list[SendJobRead]:
     stmt = (
         select(SendJob, FriendGroup)
-        .join(FriendGroup, FriendGroup.id == SendJob.group_id)
+        .join(FriendGroup, FriendGroup.id == SendJob.group_id, isouter=True)
         .order_by(SendJob.created_at.desc(), SendJob.id.desc())
         .limit(limit)
     )
@@ -436,7 +441,7 @@ def list_jobs(
     if before is not None:
         stmt = stmt.where(SendJob.id < before)
     rows = session.exec(stmt).all()
-    return [_job_to_read(session, j, group_name=g.name) for j, g in rows]
+    return [_job_to_read(session, j, group_name=g.name if g else None) for j, g in rows]
 
 
 @router.get(
@@ -450,7 +455,7 @@ def get_job(
     if job is None:
         raise HTTPException(status_code=404, detail="job_not_found")
     group = session.get(FriendGroup, job.group_id)
-    group_name = group.name if group else ""
+    group_name = group.name if group else None
 
     attempts_rows = session.exec(
         select(SendAttempt, Contact)

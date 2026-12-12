@@ -64,7 +64,14 @@ export default function JobRow({
     <>
       <tr className="border-t border-zinc-200 dark:border-zinc-800">
         <td className="px-3 py-2 align-top font-mono text-xs">#{job.id}</td>
-        <td className="px-3 py-2 align-top">{job.group_name}</td>
+        <td className="px-3 py-2 align-top">
+          {job.group_name}
+          {job.group_deleted && (
+            <span className="ml-1 text-xs text-zinc-500" title="This group was deleted. The record of what was sent is kept.">
+              (deleted)
+            </span>
+          )}
+        </td>
         <td className="px-3 py-2 align-top">
           <div className="text-sm">{job.message_preview}</div>
           <div className="text-xs text-zinc-500 mt-0.5">
