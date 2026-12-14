@@ -15,7 +15,7 @@ export default function HistoryPage() {
 }
 
 function HistoryInner() {
-  const { list, isLoading, cancelJob, decide } = useJobs();
+  const { list, isLoading, cancelJob, decide, resend } = useJobs();
 
   return (
     <div className="space-y-5">
@@ -25,6 +25,7 @@ function HistoryInner() {
           <p className="text-sm text-zinc-600 dark:text-zinc-400 mt-1">
             Recent send jobs and per-recipient results. "Sent" means WhatsApp accepted the message;
             delivery to the phone is not confirmed (a switched-off phone receives it later).
+            "Unconfirmed" means WhatsApp gave no answer, so the message may or may not have arrived.
           </p>
         </div>
         <Link
@@ -65,7 +66,7 @@ function HistoryInner() {
             </thead>
             <tbody>
               {list.map((j) => (
-                <JobRow key={j.id} job={j} onCancel={cancelJob} onDecide={decide} />
+                <JobRow key={j.id} job={j} onCancel={cancelJob} onDecide={decide} onResend={resend} />
               ))}
             </tbody>
           </table>

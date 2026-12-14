@@ -61,6 +61,7 @@ def _add_missing_columns() -> None:
             ("message_id", "VARCHAR(128)"),
             ("phone_e164", "VARCHAR(20)"),
             ("contact_name", "VARCHAR(80)"),
+            ("source_attempt_id", "INTEGER"),
         ],
         "send_job": [
             ("api_key_id", "INTEGER"),
@@ -68,6 +69,7 @@ def _add_missing_columns() -> None:
             ("body_hash", "VARCHAR(64)"),
             ("approved_at", "DATETIME"),
             ("group_name", "VARCHAR(80)"),
+            ("resend_of_job_id", "INTEGER"),
         ],
     }
     with engine.begin() as conn:
@@ -94,6 +96,12 @@ def _backfill_history() -> None:
             "contact_name = COALESCE(contact_name, (SELECT name FROM contact WHERE contact.id = send_attempt.contact_id)) "
             "WHERE (phone_e164 IS NULL OR contact_name IS NULL) "
             "AND EXISTS (SELECT 1 FROM contact WHERE contact.id = send_attempt.contact_id)"
+        ))
+        # Before "unconfirmed" existed, a timeout and a backend stop were stored
+        # as plain failures. They are not known to have failed.
+        conn.execute(text(
+            "UPDATE send_attempt SET status = 'unconfirmed' WHERE status = 'failed' "
+            "AND (error LIKE 'send_timeout%' OR (error LIKE 'interrupted%' AND error NOT LIKE '%nothing was sent%'))"
         ))
 
 

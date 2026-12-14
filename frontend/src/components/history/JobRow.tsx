@@ -6,6 +6,7 @@ import StatusBadge from "@/components/StatusBadge";
 import { useJobDetail } from "@/hooks/useJobs";
 import type { JobStatus, SendJobRead } from "@/lib/api";
 import { friendlyError } from "@/lib/friendlyError";
+import { jobBadge, resendSummary } from "@/lib/jobOutcome";
 import { toast } from "@/components/Toaster";
 
 const ACTIVE: JobStatus[] = ["pending", "scheduled", "running", "awaiting_approval"];
@@ -23,11 +24,16 @@ export default function JobRow({
   job,
   onCancel,
   onDecide,
+  onResend,
 }: {
   job: SendJobRead;
   onCancel: (id: number) => Promise<void>;
   onDecide?: (id: number, approve: boolean) => Promise<void>;
+  onResend?: (id: number, includeUnconfirmed: boolean) => Promise<void>;
 }) {
+  const [confirmResend, setConfirmResend] = useState(false);
+  const [resending, setResending] = useState(false);
+  const [alsoUnconfirmed, setAlsoUnconfirmed] = useState(false);
   const [deciding, setDeciding] = useState(false);
   const decide = async (approve: boolean) => {
     if (!onDecide) return;
@@ -77,6 +83,7 @@ export default function JobRow({
           <div className="text-xs text-zinc-500 mt-0.5">
             {when}
             {job.api_key_name ? ` · asked for by key "${job.api_key_name}"` : ""}
+            {job.resend_of ? ` · resend of #${job.resend_of}` : ""}
           </div>
           {job.status === "awaiting_approval" && (
             <div className="mt-1 text-xs text-violet-700 dark:text-violet-300">
@@ -85,7 +92,10 @@ export default function JobRow({
           )}
         </td>
         <td className="px-3 py-2 align-top">
-          <StatusBadge status={job.status} />
+          {(() => {
+            const b = jobBadge(job);
+            return <StatusBadge status={b.tone} label={b.label} hint={b.hint} />;
+          })()}
         </td>
         <td
           className="px-3 py-2 align-top text-xs"
@@ -96,6 +106,15 @@ export default function JobRow({
           {counts.total}
           {counts.failed > 0 && (
             <span className="text-rose-600 dark:text-rose-400"> ({counts.failed} failed)</span>
+          )}
+          {(counts.unconfirmed ?? 0) > 0 && (
+            <span
+              className="text-orange-600 dark:text-orange-400"
+              title="No answer from WhatsApp: these may or may not have arrived."
+            >
+              {" "}
+              ({counts.unconfirmed} unconfirmed)
+            </span>
           )}
         </td>
         <td className="px-3 py-2 align-top text-right whitespace-nowrap">
@@ -151,6 +170,24 @@ export default function JobRow({
                 <div className="text-xs text-zinc-500">
                   Per-recipient delay: {detail.min_delay_s}-{detail.max_delay_s}s
                 </div>
+                {onResend &&
+                  (detail.resendable?.failed ?? 0) + (detail.resendable?.unconfirmed ?? 0) > 0 && (
+                    <div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAlsoUnconfirmed(false);
+                          setConfirmResend(true);
+                        }}
+                        className="rounded-md border border-zinc-300 px-2.5 py-1 text-xs font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
+                      >
+                        Resend failed
+                        {detail.resendable && detail.resendable.failed > 0
+                          ? ` (${detail.resendable.failed})`
+                          : ""}
+                      </button>
+                    </div>
+                  )}
                 <table className="w-full text-xs mt-1">
                   <thead className="text-left text-zinc-500">
                     <tr>
@@ -193,6 +230,45 @@ export default function JobRow({
           </td>
         </tr>
       )}
+      <ConfirmDialog
+        open={confirmResend}
+        busy={resending}
+        title={`Resend the failed messages of job #${job.id}?`}
+        confirmLabel="Resend"
+        cancelLabel="Not now"
+        onCancel={() => setConfirmResend(false)}
+        onConfirm={async () => {
+          if (!onResend) return;
+          setResending(true);
+          try {
+            await onResend(job.id, alsoUnconfirmed);
+          } catch (e) {
+            toast.error(e instanceof Error ? e.message : "Could not resend");
+          } finally {
+            setResending(false);
+            setConfirmResend(false);
+          }
+        }}
+      >
+        <p>
+          {resendSummary(detail?.resendable?.failed ?? 0, detail?.resendable?.unconfirmed ?? 0, alsoUnconfirmed)}{" "}
+          People who already got it, who opted out, or whose resend is already under way are left out.
+        </p>
+        {(detail?.resendable?.unconfirmed ?? 0) > 0 && (
+          <label className="mt-3 flex items-start gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={alsoUnconfirmed}
+              onChange={(e) => setAlsoUnconfirmed(e.target.checked)}
+              className="mt-0.5"
+            />
+            <span>
+              Also resend to the {detail?.resendable?.unconfirmed} whose send got no answer. They may
+              already have received it and could get it twice.
+            </span>
+          </label>
+        )}
+      </ConfirmDialog>
       <ConfirmDialog
         open={confirmCancel}
         danger

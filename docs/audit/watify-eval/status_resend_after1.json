@@ -1,0 +1,254 @@
+[
+ {
+  "id": "T-01",
+  "tier": "M",
+  "desc": "a send that timed out (may still arrive) is not reported as a plain failure: it has its own state",
+  "result": "PASS",
+  "actual": "unconfirmed"
+ },
+ {
+  "id": "T-02",
+  "tier": "M",
+  "desc": "a refused send is 'failed' and says why in plain words",
+  "result": "PASS",
+  "actual": "('failed', 'rejected by WhatsApp: not a registered user')"
+ },
+ {
+  "id": "T-03",
+  "tier": "M",
+  "desc": "the counts add up to the total (accepted + failed + unconfirmed + skipped + pending)",
+  "result": "PASS",
+  "actual": "{'total': 4, 'pending': 0, 'sent': 2, 'failed': 1, 'skipped': 0, 'unconfirmed': 1}"
+ },
+ {
+  "id": "T-04",
+  "tier": "M",
+  "desc": "counts say 1 failed and 1 unconfirmed, not 2 failed",
+  "result": "PASS",
+  "actual": "{'total': 4, 'pending': 0, 'sent': 2, 'failed': 1, 'skipped': 0, 'unconfirmed': 1}"
+ },
+ {
+  "id": "T-05",
+  "tier": "M",
+  "desc": "a job with some accepted and some not does not read as a plain failure: it has an outcome 'partly_accepted'",
+  "result": "PASS",
+  "actual": "partly_accepted"
+ },
+ {
+  "id": "T-06",
+  "tier": "S",
+  "desc": "accepted messages carry WhatsApp's message id, others do not",
+  "result": "PASS",
+  "actual": "2"
+ },
+ {
+  "id": "T-07",
+  "tier": "S",
+  "desc": "outcome tells all-refused, only-unknown and all-accepted jobs apart",
+  "result": "PASS",
+  "actual": "('none_accepted', 'unconfirmed', 'all_accepted')"
+ },
+ {
+  "id": "R-01",
+  "tier": "M",
+  "desc": "resend creates a new job with only the recipients that definitely failed",
+  "result": "PASS",
+  "actual": "(201, ['Chitra'])"
+ },
+ {
+  "id": "R-02",
+  "tier": "M",
+  "desc": "...so the unconfirmed one is not included by default and the accepted ones are not messaged again",
+  "result": "PASS",
+  "actual": "['Chitra']"
+ },
+ {
+  "id": "R-03",
+  "tier": "M",
+  "desc": "the new job links back to the original",
+  "result": "PASS",
+  "actual": "1"
+ },
+ {
+  "id": "R-04",
+  "tier": "S",
+  "desc": "after that resend failed again the same recipient can be resent (a failed resend frees it)",
+  "result": "PASS",
+  "actual": "201"
+ },
+ {
+  "id": "R-05",
+  "tier": "M",
+  "desc": "four resends at the same moment make exactly one job (no duplicate resend)",
+  "result": "PASS",
+  "actual": "[201, 409, 409, 409]"
+ },
+ {
+  "id": "R-06",
+  "tier": "M",
+  "desc": "with the owner's explicit say-so the unconfirmed recipient is included too",
+  "result": "PASS",
+  "actual": "(201, ['Chitra', 'Dev'])"
+ },
+ {
+  "id": "R-07",
+  "tier": "S",
+  "desc": "a job with nothing to resend is refused (409), no empty job is made",
+  "result": "PASS",
+  "actual": "(409, 'nothing_to_resend')"
+ },
+ {
+  "id": "R-08",
+  "tier": "S",
+  "desc": "a job that is still running cannot be resent yet (409)",
+  "result": "PASS",
+  "actual": "(409, 'job_not_finished')"
+ },
+ {
+  "id": "R-09",
+  "tier": "S",
+  "desc": "resend of an unknown job is 404",
+  "result": "PASS",
+  "actual": "404"
+ },
+ {
+  "id": "R-10",
+  "tier": "S",
+  "desc": "resend without a login is 401",
+  "result": "PASS",
+  "actual": "401"
+ },
+ {
+  "id": "R-11",
+  "tier": "M",
+  "desc": "resend works after the group is deleted and uses the number as it was when it failed, not the edited one",
+  "result": "PASS",
+  "actual": "(201, True)"
+ },
+ {
+  "id": "R-12",
+  "tier": "S",
+  "desc": "the resend job still shows the deleted group's name",
+  "result": "PASS",
+  "actual": "('Doomed', True)"
+ },
+ {
+  "id": "R-13",
+  "tier": "M",
+  "desc": "once a resend delivered, the same failure cannot be resent again (409)",
+  "result": "PASS",
+  "actual": "(409, 'nothing_to_resend')"
+ },
+ {
+  "id": "R-14",
+  "tier": "M",
+  "desc": "a failed recipient who has since opted out is not messaged by the resend",
+  "result": "PASS",
+  "actual": "(201, 1, ['skipped'])"
+ },
+ {
+  "id": "R-15",
+  "tier": "M",
+  "desc": "a key must send an Idempotency-Key to resend (400 without)",
+  "result": "PASS",
+  "actual": "(400, 'idempotency_key_required')"
+ },
+ {
+  "id": "R-16",
+  "tier": "M",
+  "desc": "a key's resend is held for approval and nothing is sent yet",
+  "result": "PASS",
+  "actual": "(201, 'awaiting_approval')"
+ },
+ {
+  "id": "R-17",
+  "tier": "S",
+  "desc": "the same Idempotency-Key replays the same job (200) and a different request under it is 409",
+  "result": "PASS",
+  "actual": "(200, 409)"
+ },
+ {
+  "id": "R-18",
+  "tier": "S",
+  "desc": "a key without send:create cannot resend (403)",
+  "result": "PASS",
+  "actual": "403"
+ },
+ {
+  "id": "R-19",
+  "tier": "M",
+  "desc": "after approval the key's resend sends only to the failed recipient",
+  "result": "PASS",
+  "actual": "['Ian']"
+ },
+ {
+  "id": "R-20",
+  "tier": "S",
+  "desc": "a key's resend counts against the daily cap (429 when it would exceed it)",
+  "result": "PASS",
+  "actual": "(429, 'daily_cap')"
+ },
+ {
+  "id": "T-08",
+  "tier": "S",
+  "desc": "API.md explains that sent means accepted by WhatsApp (not delivered) and documents 'unconfirmed' and resend",
+  "result": "PASS",
+  "actual": ""
+ },
+ {
+  "id": "T-09",
+  "tier": "C",
+  "desc": "the dashboard does not call accepted-by-WhatsApp messages plain 'Sent'",
+  "result": "PASS",
+  "actual": ""
+ },
+ {
+  "id": "T-10",
+  "tier": "S",
+  "desc": "the UI has a state and hint for 'unconfirmed' and shows the job outcome",
+  "result": "PASS",
+  "actual": ""
+ },
+ {
+  "id": "R-21",
+  "tier": "S",
+  "desc": "History offers 'resend failed' with a confirmation and labels resend jobs",
+  "result": "PASS",
+  "actual": ""
+ },
+ {
+  "id": "T-11",
+  "tier": "M",
+  "desc": "after a crash, the recipient that may have been in flight is 'unconfirmed', not 'failed'",
+  "result": "PASS",
+  "actual": "['unconfirmed', 'failed', 'failed']"
+ },
+ {
+  "id": "T-12",
+  "tier": "M",
+  "desc": "...and the ones never attempted are 'failed' with 'nothing was sent' (safe to resend)",
+  "result": "PASS",
+  "actual": "[('failed', 'interrupted: the backend stopped before '), ('failed', 'interrupted: the backend stopped before ')]"
+ },
+ {
+  "id": "T-13",
+  "tier": "S",
+  "desc": "the crashed job reads honestly: nothing counted as accepted, one unconfirmed, two failed",
+  "result": "PASS",
+  "actual": "{'total': 3, 'pending': 0, 'sent': 0, 'failed': 2, 'skipped': 0, 'unconfirmed': 1}"
+ },
+ {
+  "id": "T-14",
+  "tier": "S",
+  "desc": "after upgrading, old send_timeout rows become 'unconfirmed' and refused ones stay 'failed'",
+  "result": "PASS",
+  "actual": "{'OldTimeout': 'unconfirmed', 'OldRefused': 'failed'}"
+ },
+ {
+  "id": "T-15",
+  "tier": "M",
+  "desc": "the 24-hour cap counts messages that may have gone out (unconfirmed), not only accepted ones",
+  "result": "PASS",
+  "actual": "used=14 may-have-gone-out=14"
+ }
+]

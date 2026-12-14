@@ -52,7 +52,7 @@ phone and never sees the QR code or pair code.
 | `jobs:cancel` | Cancel jobs **created by the same key** (`403 not_your_job` otherwise). |
 | `wa:read` | See the WhatsApp state. |
 | `wa:control` | Reconnect the saved session, disconnect, send a test message to yourself. |
-| `send:create` | Ask to send or schedule a message to a group. It is held until you approve it on the website. |
+| `send:create` | Ask to send or schedule a message to a group, or to resend a finished job's failed recipients. Held until you approve it on the website. |
 | `optout:write` | Add a number to the do-not-message list. |
 
 A request without the needed scope gets `403 insufficient_scope` and the scope's name.
@@ -77,6 +77,7 @@ A request without the needed scope gets `403 insufficient_scope` and the scope's
 | `GET /api/jobs` | jobs:read | Recent jobs, newest first. Filters: `?status=awaiting_approval`, `?group_id=1`, `?limit=50`, `?before=<job id>`. |
 | `GET /api/jobs/{id}` | jobs:read | One job with each recipient's result. |
 | `DELETE /api/jobs/{id}` | jobs:cancel | Cancel a job created by this key that has not finished (held, scheduled or running). |
+| `POST /api/jobs/{id}/resend` | send:create | Send again to the recipients of a **finished** job whose send **failed**. Body `{"include_unconfirmed": false}` (optional). Needs an `Idempotency-Key` from a key; the new job is held for approval like any key send. People who were accepted, skipped, opted out, or already have a resend underway or delivered are left out; so are `unconfirmed` ones unless `include_unconfirmed` is true. Works after the group or contact was deleted or edited (it uses the saved copy of who each message went to). Returns the new job (`resend_of` = the original). `409 job_not_finished`, `409 nothing_to_resend`, `429` over the cap. |
 | `POST /api/jobs/{id}/approve` | website only | The owner releases a held job. A key gets `403 session_only`. |
 | `POST /api/jobs/{id}/reject` | website only | The owner refuses a held job; nothing is sent. |
 | `GET /api/optout` | groups:read | The do-not-message list. |
@@ -145,7 +146,15 @@ Approve sends it (now, or at its scheduled time); reject sends nothing.
 - **One job at a time.** Jobs never send together; later ones wait their turn.
 - **Not approved in time.** A held job with a schedule whose time passes before you approve it is `missed` and never sent late.
 - **Cancel.** A key can cancel its own job with `DELETE /api/jobs/{id}`; recipients not yet messaged become `skipped`.
-- Poll `GET /api/jobs/{id}`: `awaiting_approval`, then `scheduled` or `pending`, `running`, and finally `completed`, `failed`, `cancelled` (you rejected it, or it was cancelled) or `missed`. `counts` gives `sent` (accepted by WhatsApp, not proof of delivery), `failed` and `skipped`.
+- Poll `GET /api/jobs/{id}`: `awaiting_approval`, then `scheduled` or `pending`, `running`, and finally `completed`, `failed`, `cancelled` (you rejected it, or it was cancelled) or `missed`.
+
+**What the results mean.** WhatsApp only tells us that it *accepted* a message, not that it was delivered or read (the client library has no receipts), so `sent` is not proof of delivery.
+- Recipient `status`: `sent` (accepted by WhatsApp, with its `message_id`; delivery is not confirmed), `failed` (refused, or never attempted: certainly not sent), `unconfirmed` (WhatsApp gave no answer, or the backend stopped while this message was being sent: it may or may not have arrived, do not assume either), `skipped` (deliberately not sent: opted out, rejected, cancelled), `pending`.
+- `counts` always add up: `total = pending + sent + failed + unconfirmed + skipped`.
+- `outcome` (only once the job has finished): `all_accepted`, `partly_accepted` (some accepted, some failed or unconfirmed), `none_accepted`, `unconfirmed` (nothing accepted but some may have gone out), `nothing_sent` (cancelled, missed or all skipped). The raw job `status` is `failed` if any recipient failed or is unconfirmed, so read `outcome` and `counts` rather than `status` alone.
+- After a backend crash mid-send, only the first recipient that was still waiting can have been in flight: it becomes `unconfirmed`; the rest become `failed` with "nothing was sent". Old rows are converted the same way at upgrade.
+- Messages that are `unconfirmed` count toward the daily cap, because they may have gone out.
+- `GET /api/jobs/{id}` also returns `resendable` (`failed`, `unconfirmed`): how many a resend would pick up now.
 
 Suggested rollout: keep using approval for a couple of weeks and watch the History page before trusting an agent more.
 
@@ -179,7 +188,7 @@ The `detail` of a `401` says why: `api key invalid`, `api key revoked` or `api k
 | 401 | Missing, wrong, revoked or expired key. |
 | 403 | The key lacks the scope (`insufficient_scope`), the action is for the website only (`session_only`), or it is another key's job (`not_your_job`). |
 | 404 | `group_not_found`, `contact_not_found`, `job_not_found`. |
-| 409 | `group_full`, `group_name_taken`, `duplicate_contact`, `group_has_active_jobs`, `no_saved_session`, `idempotency_conflict`, `not_awaiting_approval`. |
+| 409 | `group_full`, `group_name_taken`, `duplicate_contact`, `group_has_active_jobs`, `no_saved_session`, `idempotency_conflict`, `not_awaiting_approval`, `job_not_finished`, `nothing_to_resend`. |
 | 422 | Invalid input: a phone without a country code (the sentence is in `error`), `group_has_no_contacts`, `schedule_invalid`, `schedule_in_past`, `delay_too_short`, `phone_not_allowed` (a key may not start pairing), `sync_rejected`, or a missing or too-long field (FastAPI's format). |
 | 429 | `daily_cap` (section 4); more than 5 send requests a minute (wait and retry); or ten wrong keys within 10 minutes from one address locks that address out of key requests for 15 minutes (`too_many_failed_keys`; the `Retry-After` header says how long), even for a correct key. The send limit answer (`rate_limited`) gives `retry_after` in seconds. Your website login is not affected. |
 

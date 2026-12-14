@@ -36,7 +36,7 @@ The owner keeps the last word: **nothing you ask to send goes out until the owne
 1. Make sure the group and its people are what the owner expects (`GET /api/groups/{id}`).
 2. `POST /api/send` with `{"group_id": 1, "message": "...", "schedule": "now"}` and the header `Idempotency-Key: <a fresh unique string, 8 to 128 characters>`. For later, give `schedule` as a time with a zone, such as `2026-12-12T18:00:00+05:30`.
 3. Expect `201` and `"status": "awaiting_approval"`. Tell the owner: job number, group, how many people, and that it waits for their approval.
-4. If asked, report progress with `GET /api/jobs/{id}`: `awaiting_approval`, then `scheduled` or `pending`, `running`, and finally `completed`, `failed`, `cancelled` (rejected) or `missed`. `counts.sent` means WhatsApp accepted the message, not that it was delivered.
+4. If asked, report progress with `GET /api/jobs/{id}`: `awaiting_approval`, then `scheduled` or `pending`, `running`, and finally `completed`, `failed`, `cancelled` (rejected) or `missed`. `counts.sent` means WhatsApp accepted the message, not that it was delivered. A recipient with status `unconfirmed` got no answer and may have received it: never treat it as failed, and do not resend to it unless the owner says so. Read `outcome` (`all_accepted`, `partly_accepted`, ...) rather than `status` alone. To retry failures use `POST /api/jobs/{id}/resend` (needs an `Idempotency-Key`; held for approval).
 5. You may cancel your own job with `DELETE /api/jobs/{id}` (needs `jobs:cancel`).
 
 ## Reading errors

@@ -18,6 +18,8 @@ export function friendlyError(raw: string | null | undefined): string {
     return "WhatsApp was switched off with Disconnect when this was due. Press Connect, then send again.";
   if (l.startsWith("wa_not_ready"))
     return "WhatsApp was not connected when this was due. Reconnect on the Connect page and send again.";
+  if (l.startsWith("interrupted") && l.includes("nothing was sent"))
+    return "The app stopped before this message was attempted. Nothing was sent, so it is safe to resend.";
   if (l.startsWith("interrupted"))
     return "The app stopped before this was confirmed. It may or may not have been sent.";
   if (l.startsWith("job_aborted"))

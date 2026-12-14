@@ -10,7 +10,7 @@ from typing import Literal
 from apscheduler.triggers.date import DateTrigger
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, Response, status
 from pydantic import BaseModel, Field, field_validator
-from sqlalchemy import update
+from sqlalchemy import and_, or_, update
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, func, select
 
@@ -62,6 +62,8 @@ class JobCounts(BaseModel):
     sent: int
     failed: int
     skipped: int = 0
+    # No answer from WhatsApp / backend stopped mid-send: may or may not have arrived.
+    unconfirmed: int = 0
 
 
 class SendJobRead(BaseModel):
@@ -82,6 +84,20 @@ class SendJobRead(BaseModel):
     # Name of the API key that asked for this job; None when made on the website.
     api_key_name: str | None = None
     approved_at: UtcDatetime | None = None
+    # How it ended, once it has ended (None while waiting or running):
+    #   all_accepted     every message was accepted by WhatsApp (delivery is not confirmed)
+    #   partly_accepted  some were accepted, some failed or are unconfirmed
+    #   none_accepted    nothing was accepted and at least one failed
+    #   unconfirmed      nothing was accepted, but some may have gone out (no answer)
+    #   nothing_sent     nothing was attempted (cancelled, missed, all skipped)
+    outcome: str | None = None
+    # For a resend: the job whose failed recipients this one retries.
+    resend_of: int | None = None
+
+
+class ResendCounts(BaseModel):
+    failed: int
+    unconfirmed: int
 
 
 class SendAttemptRead(BaseModel):
@@ -98,6 +114,29 @@ class SendAttemptRead(BaseModel):
 class SendJobDetail(SendJobRead):
     message: str
     attempts: list[SendAttemptRead]
+    # Recipients a resend would pick up now (already-resent ones are left out).
+    resendable: ResendCounts = ResendCounts(failed=0, unconfirmed=0)
+
+
+class ResendRequest(BaseModel):
+    # Also resend to recipients whose send got no answer. They may already have
+    # received the message, so this is off unless the owner says so.
+    include_unconfirmed: bool = False
+
+
+_TERMINAL = (JobStatus.completed, JobStatus.failed, JobStatus.cancelled, JobStatus.missed)
+
+
+def _outcome(job: SendJob, c: "JobCounts") -> str | None:
+    if job.status not in _TERMINAL:
+        return None
+    if c.sent > 0:
+        return "all_accepted" if (c.failed + c.unconfirmed + c.pending) == 0 else "partly_accepted"
+    if c.failed > 0:
+        return "none_accepted"
+    if c.unconfirmed > 0:
+        return "unconfirmed"
+    return "nothing_sent"
 
 
 def _job_counts(session: Session, job_id: int, job: SendJob | None = None) -> JobCounts:
@@ -134,6 +173,7 @@ def _job_counts(session: Session, job_id: int, job: SendJob | None = None) -> Jo
         sent=by(AttemptStatus.sent),
         failed=by(AttemptStatus.failed),
         skipped=by(AttemptStatus.skipped),
+        unconfirmed=by(AttemptStatus.unconfirmed),
     )
 
 
@@ -141,6 +181,7 @@ def _job_to_read(
     session: Session, job: SendJob, *, group_name: str | None
 ) -> SendJobRead:
     deleted = job.group_id is None or job.group_id < 1 or group_name is None
+    counts = _job_counts(session, job.id, job)
     return SendJobRead(
         id=job.id,
         group_id=job.group_id,
@@ -154,7 +195,9 @@ def _job_to_read(
         min_delay_s=job.min_delay_s,
         max_delay_s=job.max_delay_s,
         created_at=job.created_at,
-        counts=_job_counts(session, job.id, job),
+        counts=counts,
+        outcome=_outcome(job, counts),
+        resend_of=job.resend_of_job_id,
         api_key_name=(k.name if job.api_key_id and (k := session.get(ApiKey, job.api_key_id)) else None),
         approved_at=job.approved_at,
     )
@@ -348,6 +391,183 @@ def create_send(
     return _job_to_read(session, job, group_name=group.name)
 
 
+def _resend_candidates(session: Session, job: SendJob) -> tuple[list[SendAttempt], list[SendAttempt]]:
+    """(failed, unconfirmed) attempts of this job that a resend could retry now.
+
+    One that already has a resend underway, delivered, unconfirmed or refused
+    because the person opted out is left out, so the same failure is never
+    resent twice. A resend that itself failed, or was cancelled or rejected,
+    frees it again."""
+    rows = list(
+        session.exec(
+            select(SendAttempt)
+            .where(
+                SendAttempt.job_id == job.id,
+                SendAttempt.status.in_([AttemptStatus.failed, AttemptStatus.unconfirmed]),
+            )
+            .order_by(SendAttempt.id)
+        ).all()
+    )
+    if not rows:
+        return [], []
+    blocked = set(
+        session.exec(
+            select(SendAttempt.source_attempt_id).where(
+                SendAttempt.source_attempt_id.in_([a.id for a in rows]),
+                or_(
+                    SendAttempt.status.in_(
+                        [AttemptStatus.pending, AttemptStatus.sent, AttemptStatus.unconfirmed]
+                    ),
+                    and_(SendAttempt.status == AttemptStatus.skipped, SendAttempt.error == "opted_out"),
+                ),
+            )
+        ).all()
+    )
+    rows = [a for a in rows if a.id not in blocked]
+    return (
+        [a for a in rows if a.status == AttemptStatus.failed],
+        [a for a in rows if a.status == AttemptStatus.unconfirmed],
+    )
+
+
+@router.post(
+    "/api/jobs/{job_id}/resend",
+    response_model=SendJobRead,
+    status_code=201,
+    dependencies=[Depends(scope("send:create"))],
+)
+@limiter.limit(settings.rate_limit_send)
+def resend_job(
+    request: Request,
+    response: Response,
+    job_id: int,
+    body: ResendRequest = ResendRequest(),
+    idempotency_key: str | None = Header(default=None),
+    session: Session = Depends(get_session),
+) -> SendJobRead:
+    """Send again to the recipients of a finished job whose send failed.
+
+    Recipients who were accepted, skipped or opted out are never included, and
+    those with no answer from WhatsApp (they may already have the message) only
+    when `include_unconfirmed` is true. People come from the saved copy of who
+    each message went to, so it works after the group or a contact was deleted
+    or edited. From the website it starts at once; with an API key it is held
+    for the owner's approval and needs an Idempotency-Key, exactly like /api/send.
+    """
+    principal = getattr(request.state, "principal", None)
+    key_id = principal.id if principal is not None else None
+    src = session.get(SendJob, job_id)
+    if src is None:
+        raise HTTPException(status_code=404, detail="job_not_found")
+    if src.status not in _TERMINAL:
+        raise HTTPException(
+            status_code=409,
+            detail={"error": "job_not_finished", "detail": "wait until this job has finished before resending its failures"},
+        )
+
+    idem: str | None = None
+    if principal is not None:
+        idem = (idempotency_key or "").strip()
+        if not idem:
+            raise HTTPException(
+                status_code=400,
+                detail={"error": "idempotency_key_required",
+                        "detail": "send an Idempotency-Key header (8-128 letters, digits . _ : -) so a retry cannot message the same people twice"},
+            )
+        if not _IDEMPOTENCY_KEY.match(idem):
+            raise HTTPException(
+                status_code=400,
+                detail={"error": "idempotency_key_invalid",
+                        "detail": "the Idempotency-Key must be 8-128 letters, digits or . _ : -"},
+            )
+    digest = hashlib.sha256(
+        json.dumps(["resend", job_id, bool(body.include_unconfirmed)]).encode()
+    ).hexdigest()
+    group = session.get(FriendGroup, src.group_id) if src.group_id and src.group_id > 0 else None
+    gname = group.name if group else None
+
+    with _create_lock:
+        if principal is not None:
+            existing = session.exec(
+                select(SendJob).where(SendJob.api_key_id == key_id, SendJob.idempotency_key == idem)
+            ).first()
+            if existing is not None:
+                if existing.body_hash != digest:
+                    raise HTTPException(
+                        status_code=409,
+                        detail={"error": "idempotency_conflict",
+                                "detail": "this Idempotency-Key was already used for a different request",
+                                "job_id": existing.id},
+                    )
+                response.status_code = 200
+                response.headers["Idempotent-Replay"] = "true"
+                return _job_to_read(session, existing, group_name=gname)
+
+        failed_c, unconf_c = _resend_candidates(session, src)
+        picked = failed_c + (unconf_c if body.include_unconfirmed else [])
+        targets: list[tuple[SendAttempt, str, str]] = []
+        for a in picked:
+            phone, name = a.phone_e164, a.contact_name
+            if not phone or not name:  # an older row: fall back to the contact
+                c = session.get(Contact, a.contact_id)
+                phone = phone or (c.phone_e164 if c else None)
+                name = name or (c.name if c else None)
+            if phone:
+                targets.append((a, phone, name or ""))
+        if not targets:
+            raise HTTPException(
+                status_code=409,
+                detail={
+                    "error": "nothing_to_resend",
+                    "detail": "no failed recipient is left to resend (already resent, delivered, or opted out)",
+                    "unconfirmed_not_included": 0 if body.include_unconfirmed else len(unconf_c),
+                },
+            )
+        over = caps.check_new_job(session, len(targets), key_id)
+        if over is not None:
+            raise HTTPException(status_code=429, detail=over)
+
+        min_d, max_d = src.min_delay_s, src.max_delay_s
+        if principal is not None:
+            min_d = max(min_d, settings.key_min_delay_s)
+            max_d = max(max_d, min_d)
+        job = SendJob(
+            group_id=src.group_id,
+            group_name=src.group_name or gname,
+            message=src.message,
+            status=JobStatus.awaiting_approval if principal is not None else JobStatus.pending,
+            min_delay_s=min_d,
+            max_delay_s=max_d,
+            api_key_id=key_id,
+            idempotency_key=idem,
+            body_hash=digest if principal is not None else None,
+            resend_of_job_id=src.id,
+        )
+        session.add(job)
+        try:
+            session.commit()
+        except IntegrityError:
+            session.rollback()
+            raise HTTPException(status_code=409, detail="idempotency_conflict")
+        session.refresh(job)
+        for a, phone, name in targets:
+            session.add(
+                SendAttempt(
+                    job_id=job.id,
+                    contact_id=a.contact_id,
+                    status=AttemptStatus.pending,
+                    phone_e164=phone,
+                    contact_name=name,
+                    source_attempt_id=a.id,
+                )
+            )
+        session.commit()
+
+    if principal is None:
+        _schedule_job(session, job, _now())
+    return _job_to_read(session, job, group_name=gname)
+
+
 def _skip_pending(session: Session, job_id: int, reason: str) -> None:
     for a in session.exec(
         select(SendAttempt).where(SendAttempt.job_id == job_id, SendAttempt.status == AttemptStatus.pending)
@@ -479,10 +699,12 @@ def get_job(
     ]
 
     base = _job_to_read(session, job, group_name=group_name)
+    failed_c, unconf_c = _resend_candidates(session, job)
     return SendJobDetail(
         **base.model_dump(),
         message=job.message,
         attempts=attempts,
+        resendable=ResendCounts(failed=len(failed_c), unconfirmed=len(unconf_c)),
     )
 
 

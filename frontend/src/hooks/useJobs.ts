@@ -32,7 +32,19 @@ export function useJobs() {
     toast.success(approve ? "Approved. It will send as scheduled." : "Rejected. Nothing was sent.");
   }
 
+  async function resend(id: number, includeUnconfirmed: boolean): Promise<void> {
+    const made = await jobs.resend(id, includeUnconfirmed);
+    await mutate(LIST_KEY);
+    await mutate(`/api/jobs/${id}`);
+    toast.success(
+      made.status === "awaiting_approval"
+        ? `Resend #${made.id} is waiting for your approval.`
+        : `Resending to ${made.counts.total} ${made.counts.total === 1 ? "person" : "people"} as job #${made.id}.`
+    );
+  }
+
   return {
+    resend,
     decide,
     list: data ?? [],
     isLoading,

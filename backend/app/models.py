@@ -27,6 +27,9 @@ class AttemptStatus(str, Enum):
     failed = "failed"
     # Deliberately not sent: opted out, rejected or cancelled before it was due.
     skipped = "skipped"
+    # WhatsApp gave no answer (timeout) or the backend stopped mid-send: the
+    # message may or may not have gone out. Not "failed": do not assume it did not.
+    unconfirmed = "unconfirmed"
 
 
 class FriendGroup(SQLModel, table=True):
@@ -83,6 +86,8 @@ class SendJob(SQLModel, table=True):
     # The group's name when the job was made (kept up to date while the group
     # exists), so History still names it after the group is deleted.
     group_name: str | None = Field(default=None, max_length=80)
+    # For a resend: the job whose failed recipients this one retries.
+    resend_of_job_id: int | None = Field(default=None, index=True)
 
     group: FriendGroup | None = Relationship(back_populates="jobs")
     attempts: list["SendAttempt"] = Relationship(
@@ -106,6 +111,8 @@ class SendAttempt(SQLModel, table=True):
     # change to the group cannot change an approved send.
     phone_e164: str | None = Field(default=None, max_length=20)
     contact_name: str | None = Field(default=None, max_length=80)
+    # For a resend: the failed attempt (in the job being resent) this one retries.
+    source_attempt_id: int | None = Field(default=None, index=True)
 
     job: SendJob | None = Relationship(back_populates="attempts")
 

@@ -245,7 +245,7 @@ export const MAX_DELAY_S = 300;
 
 export type JobStatus = "pending" | "scheduled" | "running" | "completed" | "failed" | "cancelled" | "missed" | "awaiting_approval";
 
-export type AttemptStatus = "pending" | "sent" | "failed" | "skipped";
+export type AttemptStatus = "pending" | "sent" | "failed" | "skipped" | "unconfirmed";
 
 export type JobCounts = {
   total: number;
@@ -253,6 +253,8 @@ export type JobCounts = {
   sent: number;
   failed: number;
   skipped?: number;
+  // No answer from WhatsApp, or the app stopped mid-send: may or may not have arrived.
+  unconfirmed?: number;
 };
 
 export type SendJobRead = {
@@ -272,6 +274,9 @@ export type SendJobRead = {
   counts: JobCounts;
   api_key_name?: string | null;
   approved_at?: string | null;
+  outcome?: "all_accepted" | "partly_accepted" | "none_accepted" | "unconfirmed" | "nothing_sent" | null;
+  // For a resend: the job whose failed recipients this one retries.
+  resend_of?: number | null;
 };
 
 export type SendAttemptRead = {
@@ -288,6 +293,7 @@ export type SendAttemptRead = {
 export type SendJobDetail = SendJobRead & {
   message: string;
   attempts: SendAttemptRead[];
+  resendable?: { failed: number; unconfirmed: number };
 };
 
 export type SendRequest = {
@@ -305,4 +311,6 @@ export const jobs = {
   cancel: (id: number) => api.del<void>(`/api/jobs/${id}`),
   approve: (id: number) => api.post<SendJobRead>(`/api/jobs/${id}/approve`),
   reject: (id: number) => api.post<SendJobRead>(`/api/jobs/${id}/reject`),
+  resend: (id: number, includeUnconfirmed = false) =>
+    api.post<SendJobRead>(`/api/jobs/${id}/resend`, { include_unconfirmed: includeUnconfirmed }),
 };

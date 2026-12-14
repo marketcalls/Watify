@@ -153,7 +153,7 @@ def rec(cid, tier, desc, ok, actual):
 
 
 def counts(r):
-    c = {"sent": 0, "failed": 0, "pending": 0, "skipped": 0}
+    c = {"sent": 0, "failed": 0, "pending": 0, "skipped": 0, "unconfirmed": 0}
     for a in r["attempts"]:
         c[a["status"]] += 1
     return c
@@ -187,9 +187,9 @@ rec("DS-04", "S", "the API's attempt model exposes message_id", "message_id" in 
 # 4. long hang in wars -> timeout, next recipient still served
 r = run_job([("A", "hang:3.5"), ("B", "ok"), ("C", "ok")])
 a = r["attempts"][0]
-rec("DS-05", "M", "a send that hangs is failed with a timeout, not marked sent", a["status"] == "failed" and "timeout" in (a["error"] or "").lower(), f"{a['status']} / {a['error']}")
+rec("DS-05", "M", "a send that hangs is unconfirmed (may still arrive) with a timeout reason, not marked sent or plain failed", a["status"] == "unconfirmed" and "timeout" in (a["error"] or "").lower(), f"{a['status']} / {a['error']}")
 c = counts(r)
-rec("DS-06", "S", "recipients after a hung send are still attempted", c["sent"] + c["failed"] == 3 and r["attempts"][2]["status"] == "sent", f"{[x['status'] for x in r['attempts']]}")
+rec("DS-06", "S", "recipients after a hung send are still attempted", c["sent"] + c["failed"] + c["unconfirmed"] == 3 and r["attempts"][2]["status"] == "sent", f"{[x['status'] for x in r['attempts']]}")
 
 # 5. unexpected crash inside the runner
 calls = [0]

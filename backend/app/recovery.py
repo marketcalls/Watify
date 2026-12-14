@@ -27,7 +27,10 @@ from app.timeutil import as_utc
 
 log = logging.getLogger(__name__)
 
-INTERRUPTED = "interrupted: backend stopped before this message was confirmed sent"
+# The sender works through recipients in order and saves each answer, so only
+# the first one still waiting can have been in flight when the backend stopped.
+INTERRUPTED = "interrupted: the backend stopped while this message was being sent; it may have arrived"
+NOT_ATTEMPTED = "interrupted: the backend stopped before this message was attempted; nothing was sent"
 
 
 def reconcile_jobs() -> dict[str, int]:
@@ -38,13 +41,15 @@ def reconcile_jobs() -> dict[str, int]:
 
     with Session(engine) as s:
         for job in s.exec(select(SendJob).where(SendJob.status == JobStatus.running)).all():
-            for a in s.exec(
-                select(SendAttempt).where(
-                    SendAttempt.job_id == job.id, SendAttempt.status == AttemptStatus.pending
-                )
-            ).all():
-                a.status = AttemptStatus.failed
-                a.error = INTERRUPTED
+            for i, a in enumerate(
+                s.exec(
+                    select(SendAttempt)
+                    .where(SendAttempt.job_id == job.id, SendAttempt.status == AttemptStatus.pending)
+                    .order_by(SendAttempt.id)
+                ).all()
+            ):
+                a.status = AttemptStatus.unconfirmed if i == 0 else AttemptStatus.failed
+                a.error = INTERRUPTED if i == 0 else NOT_ATTEMPTED
                 s.add(a)
             job.status = JobStatus.failed
             job.finished_at = now

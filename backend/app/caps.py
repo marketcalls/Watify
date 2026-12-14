@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
 
+from sqlalchemy import and_, or_
 from sqlmodel import Session, func, select
 
 from app.models import AttemptStatus, Contact, JobStatus, SendAttempt, SendJob
@@ -28,7 +29,13 @@ def used(db: Session, key_id: int | None = None, *, exclude_job: int | None = No
         select(func.count())
         .select_from(SendAttempt)
         .join(SendJob, SendJob.id == SendAttempt.job_id)
-        .where(SendAttempt.status == AttemptStatus.sent, SendAttempt.sent_at >= _since())
+        .where(
+            or_(
+                and_(SendAttempt.status == AttemptStatus.sent, SendAttempt.sent_at >= _since()),
+                # no answer from WhatsApp: it may have gone out, so it counts
+                and_(SendAttempt.status == AttemptStatus.unconfirmed, SendJob.started_at >= _since()),
+            )
+        )
     )
     if key_id is not None:
         sent_q = sent_q.where(SendJob.api_key_id == key_id)

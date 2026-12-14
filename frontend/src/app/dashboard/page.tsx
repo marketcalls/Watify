@@ -39,7 +39,7 @@ function DashboardInner() {
         { label: "Contact groups", value: String(groups.length) },
         { label: "Contacts", value: String(totalContacts) },
         { label: "Jobs today", value: String(jobsToday) },
-        { label: "Sent (24h)", value: String(sent24hCount) },
+        { label: "Sent to WhatsApp (24h)", value: String(sent24hCount) },
       ],
     };
   }, [groups, jobs]);

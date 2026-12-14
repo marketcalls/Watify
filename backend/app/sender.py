@@ -28,7 +28,7 @@ from app.models import (
     SendAttempt,
     SendJob,
 )
-from app.whatsapp import WaSingleton
+from app.whatsapp import SendTimeout, WaSingleton
 
 log = logging.getLogger(__name__)
 
@@ -201,6 +201,11 @@ def _run_send_job(job_id: int) -> None:
                         attempt.message_id = WaSingleton.send_to(phone, job.message)
                         attempt.status = AttemptStatus.sent
                         attempt.sent_at = _now()
+                    except SendTimeout as e:
+                        # No answer: it may still arrive. Not the same as refused.
+                        attempt.status = AttemptStatus.unconfirmed
+                        attempt.error = str(e)[:512]
+                        any_failed = True
                     except Exception as e:  # noqa: BLE001
                         attempt.status = AttemptStatus.failed
                         attempt.error = str(e)[:512]
