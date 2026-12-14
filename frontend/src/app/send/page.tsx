@@ -138,9 +138,10 @@ function SendInner() {
         </p>
       </header>
 
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
       <form
         onSubmit={onSubmit}
-        className="space-y-5 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5"
+        className="space-y-5 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 shadow-sm"
       >
         <div className="space-y-1">
           <label htmlFor={ids.group} className="block text-xs uppercase tracking-wide text-zinc-600 dark:text-zinc-400">
@@ -207,7 +208,7 @@ function SendInner() {
           <span id={`${ids.when}-h`} className="block text-xs uppercase tracking-wide text-zinc-600 dark:text-zinc-400">
             When
           </span>
-          <div className="flex items-center gap-3" role="group" aria-labelledby={`${ids.when}-h`}>
+          <div className="inline-flex rounded-lg border border-zinc-300 dark:border-zinc-700 p-0.5" role="group" aria-labelledby={`${ids.when}-h`}>
             <ModeButton active={mode === "now"} onClick={() => setMode("now")} label="Send Now" />
             <ModeButton
               active={mode === "schedule"}
@@ -238,10 +239,14 @@ function SendInner() {
           )}
         </div>
 
-        <div className="space-y-1">
-          <label className="block text-xs uppercase tracking-wide text-zinc-600 dark:text-zinc-400">
+        <details className="group rounded-lg border border-zinc-200 dark:border-zinc-800 px-3 py-2">
+          <summary className="cursor-pointer text-sm font-medium text-zinc-700 dark:text-zinc-300">
+            Pacing: {minDelay} to {maxDelay} seconds between people
+          </summary>
+          <div className="mt-3 space-y-1">
+          <span className="block text-xs uppercase tracking-wide text-zinc-600 dark:text-zinc-400">
             Per-recipient delay (seconds)
-          </label>
+          </span>
           <div className="flex items-center gap-2">
             <NumberField
               label="Min"
@@ -264,7 +269,8 @@ function SendInner() {
             send. One message at a time.
           </p>
           {rangeError && <p role="alert" className="text-xs text-rose-600 dark:text-rose-400">{rangeError}</p>}
-        </div>
+          </div>
+        </details>
 
         {waNotReady && (
           <div
@@ -303,6 +309,33 @@ function SendInner() {
           </button>
         </div>
       </form>
+
+      <aside aria-label="Message preview" className="space-y-3 lg:sticky lg:top-20">
+        <h2 className="text-sm font-semibold text-zinc-700 dark:text-zinc-300">Preview</h2>
+        <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-100 dark:bg-zinc-900 p-4">
+          <div className="ml-auto w-fit max-w-[92%] rounded-2xl rounded-tr-sm bg-emerald-100 dark:bg-emerald-900 px-3 py-2 text-sm text-zinc-900 dark:text-emerald-50 shadow-sm">
+            {message.trim() ? (
+              <p className="whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{message}</p>
+            ) : (
+              <p className="text-zinc-600 dark:text-emerald-200/80">Your message will look like this.</p>
+            )}
+            <div className="mt-1 text-right text-[11px] text-zinc-600 dark:text-emerald-200/80">
+              {mode === "now" ? "now" : scheduledDate && !Number.isNaN(scheduledDate.getTime()) ? formatWithZone(scheduledDate) : "scheduled"}
+            </div>
+          </div>
+        </div>
+        <ul className="space-y-1 text-xs text-zinc-600 dark:text-zinc-400">
+          <li>
+            Goes to{" "}
+            <span className="font-medium text-zinc-800 dark:text-zinc-200">
+              {selectedGroup ? `${selectedGroup.contact_count} ${selectedGroup.contact_count === 1 ? "person" : "people"} in ${selectedGroup.name}` : "no group yet"}
+            </span>
+          </li>
+          <li>One at a time, {minDelay} to {maxDelay} seconds apart.</li>
+          <li>People on your do-not-message list are skipped.</li>
+        </ul>
+      </aside>
+      </div>
 
       <ConfirmDialog
         open={confirming}
@@ -361,10 +394,10 @@ function ModeButton({
     <button
       type="button"
       onClick={onClick}
-      className={`rounded-md px-3 py-1.5 text-sm font-medium border transition ${
+      className={`rounded-md px-4 py-1.5 text-sm font-medium transition ${
         active
-          ? "bg-emerald-700 text-white border-emerald-700"
-          : "bg-white dark:bg-zinc-950 text-zinc-700 dark:text-zinc-300 border-zinc-300 dark:border-zinc-700 hover:bg-zinc-50 dark:hover:bg-zinc-800"
+          ? "bg-emerald-700 text-white shadow-sm"
+          : "text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800"
       }`}
     >
       {label}

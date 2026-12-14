@@ -43,11 +43,28 @@
   --color-accent-pulse: #22c55e;
 }
 
+/* Native controls (dropdown lists, date pickers, scrollbars) follow the theme, so list items are readable. */
+:root {
+  color-scheme: light;
+}
+:root.dark {
+  color-scheme: dark;
+}
+select option {
+  background-color: #ffffff;
+  color: #171717;
+}
+:root.dark select option {
+  background-color: #18181b;
+  color: #f4f4f5;
+}
+
 body {
   background: var(--background);
   color: var(--foreground);
 }
 
+@layer base {
 /* Every control is at least 24 x 24 px (WCAG 2.2 AA), including the small text buttons in tables. */
 button,
 [role="button"],
@@ -79,6 +96,7 @@ header a[href] {
   input:not([type="checkbox"]):not([type="radio"]) {
     min-height: 44px;
   }
+}
 }
 
 /* People who ask their system for less motion get none. */

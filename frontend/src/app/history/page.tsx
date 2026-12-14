@@ -1,10 +1,28 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
 import EmptyState from "@/components/EmptyState";
 import JobRow from "@/components/history/JobRow";
 import RequireAuth from "@/components/RequireAuth";
 import { useJobs } from "@/hooks/useJobs";
+import type { SendJobRead } from "@/lib/api";
+
+type Filter = "all" | "attention" | "waiting" | "done";
+const WAITING = ["scheduled", "pending", "running", "awaiting_approval"];
+const DONE = ["completed", "failed", "cancelled", "missed"];
+const matches: Record<Filter, (j: SendJobRead) => boolean> = {
+  all: () => true,
+  attention: (j) => j.status === "awaiting_approval" || (j.counts?.failed ?? 0) > 0 || (j.counts?.unconfirmed ?? 0) > 0,
+  waiting: (j) => WAITING.includes(j.status),
+  done: (j) => DONE.includes(j.status),
+};
+const FILTERS: { id: Filter; label: string }[] = [
+  { id: "all", label: "All" },
+  { id: "attention", label: "Needs attention" },
+  { id: "waiting", label: "Waiting" },
+  { id: "done", label: "Finished" },
+];
 
 export default function HistoryPage() {
   return (
@@ -15,7 +33,9 @@ export default function HistoryPage() {
 }
 
 function HistoryInner() {
-  const { list, isLoading, cancelJob, decide, resend } = useJobs();
+  const { list: all, isLoading, cancelJob, decide, resend } = useJobs();
+  const [filter, setFilter] = useState<Filter>("all");
+  const list = all.filter(matches[filter]);
 
   return (
     <div className="space-y-5">
@@ -36,8 +56,34 @@ function HistoryInner() {
         </Link>
       </header>
 
-      {isLoading && list.length === 0 ? (
+      {all.length > 0 && (
+        <div role="group" aria-label="Filter jobs" className="flex flex-wrap gap-2">
+          {FILTERS.map((f) => {
+            const n = all.filter(matches[f.id]).length;
+            const on = filter === f.id;
+            return (
+              <button
+                key={f.id}
+                type="button"
+                aria-pressed={on}
+                onClick={() => setFilter(f.id)}
+                className={`rounded-full border px-3 py-1 text-sm font-medium transition ${
+                  on
+                    ? "border-emerald-700 bg-emerald-700 text-white"
+                    : "border-zinc-300 dark:border-zinc-700 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                }`}
+              >
+                {f.label} <span className={on ? "opacity-90" : "text-zinc-600 dark:text-zinc-400"}>{n}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {isLoading && all.length === 0 ? (
         <EmptyState title="Loading send history..." />
+      ) : all.length > 0 && list.length === 0 ? (
+        <EmptyState title="Nothing in this view" body="Try another filter above." />
       ) : list.length === 0 ? (
         <EmptyState
           title="No jobs yet"

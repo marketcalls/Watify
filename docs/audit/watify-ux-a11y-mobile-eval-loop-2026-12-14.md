@@ -53,3 +53,15 @@ No sideways scrolling on any page at any width (M-01); long names, emoji and lin
 ## Regression
 
 smoke_sending 22/22, smoke_phone_time pass, wa_health 21/21, restart 15/15, agent_api 61/61, agent_send 36/36, history 23/23, status_resend 36/36, hardening 47/47, security 36/36, production_readiness 29/29, robustness 25/25, performance 20/20, privacy 19/19, vitest 27/27 (3 new), tsc clean, check_api_docs "API docs match the code".
+
+## Addendum: visual refresh (same day)
+
+A design pass on top of the 100% result, re-checked with the same 27-check suite (still 27/27) and vitest (32 tests, 5 new) and `tsc`:
+
+- **Top bar:** brand mark and name, always-visible WhatsApp status pill (connected / pairing / not connected, links to Connect; text collapses to a dot below 1024 px), sticky header, clearer active link, "API" renamed "API keys".
+- **Dashboard:** welcome line and a primary "New message" button; larger stat cards with icons and a one-line explanation; a "Recent activity" list of the last five sends with status and relative time; a "Getting started" checklist that ticks itself (connected, first group, first send); an amber "WhatsApp is not connected" banner with a Connect button.
+- **Send:** live WhatsApp-style preview next to the form (message, who it goes to, pacing, do-not-message note); Send now / Schedule as a segmented control; pacing tucked into a collapsible line.
+- **History:** filter chips with counts (All, Needs attention, Waiting, Finished); status labels without underscores.
+- **Groups:** initials avatars and phone numbers shown as `+91 98765 43210`.
+- Found and fixed while doing it: the global tap-target rule overrode `hidden` utilities (so the status pill and user name showed on phones); it now lives in the base layer. The tablet header overflowed by 102 px until the pill was compacted; the suite caught both.
+

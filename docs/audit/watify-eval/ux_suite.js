@@ -277,12 +277,13 @@ window.__runSuite = async function (cfg) {
   win = await load('/dashboard', 1280, 800);
   await sleep(1500);
   const tiles = [...win.document.querySelectorAll('div')].filter((d) => /Sent to WhatsApp \(24h\)/.test(d.textContent) && d.children.length === 2 && d.children[0].textContent.trim().startsWith('Sent'));
-  const shown = tiles.length ? parseInt(tiles[0].children[1].textContent.replace(/\D/g, ''), 10) : NaN;
+  const val = (t) => { const v = t.querySelector('[data-stat-value]') || t.children[1]; return parseInt(v.textContent.replace(/\D/g, ''), 10); };
+  const shown = tiles.length ? val(tiles[tiles.length - 1]) : NaN;
   rec('D-01', 'M', 'the Dashboard "Sent to WhatsApp (24h)" tile equals the true number of messages accepted in the last 24 hours', shown === expect.sent24h, `tile ${shown}, true ${expect.sent24h}`);
   const mid = new Date(); mid.setHours(0, 0, 0, 0);
   const todayTrue = expect.jobs_created.filter((c) => new Date(c).getTime() >= mid.getTime()).length;
   const jt = [...win.document.querySelectorAll('div')].filter((d) => d.children.length === 2 && /^Jobs today/i.test(d.children[0].textContent.trim()));
-  const jshown = jt.length ? parseInt(jt[0].children[1].textContent.replace(/\D/g, ''), 10) : NaN;
+  const jshown = jt.length ? val(jt[jt.length - 1]) : NaN;
   rec('D-02', 'S', 'the "Jobs today" tile is also exact', jshown === todayTrue, `tile ${jshown}, true ${todayTrue}`);
   const sr = await fetch(cfg.be + '/api/jobs/summary', { credentials: 'include' });
   let sj = null; try { sj = await sr.json(); } catch (e) { /* ignore */ }

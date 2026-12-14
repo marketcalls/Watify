@@ -5,6 +5,7 @@ import ConfirmDialog from "@/components/ConfirmDialog";
 import EmptyState from "@/components/EmptyState";
 import BulkAddModal from "@/components/groups/BulkAddModal";
 import { toast } from "@/components/Toaster";
+import { formatPhone, initials } from "@/lib/format";
 import RequireAuth from "@/components/RequireAuth";
 import { useGroupDetail } from "@/hooks/useGroupDetail";
 import { useGroups } from "@/hooks/useGroups";
@@ -301,8 +302,18 @@ function GroupDetailPanel({
             ) : (
               detail.contacts.map((c) => (
                 <tr key={c.id} className="hover:bg-zinc-50 dark:hover:bg-zinc-950">
-                  <td className="px-3 py-2 [overflow-wrap:anywhere]">{c.name}</td>
-                  <td className="px-3 py-2 font-mono text-xs">{c.phone_e164}</td>
+                  <td className="px-3 py-2 [overflow-wrap:anywhere]">
+                    <span className="flex items-center gap-3">
+                      <span
+                        aria-hidden
+                        className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-emerald-100 dark:bg-emerald-950 text-xs font-semibold text-emerald-800 dark:text-emerald-300"
+                      >
+                        {initials(c.name)}
+                      </span>
+                      <span>{c.name}</span>
+                    </span>
+                  </td>
+                  <td className="px-3 py-2 font-mono text-xs whitespace-nowrap">{formatPhone(c.phone_e164)}</td>
                   <td className="px-3 py-2 text-right">
                     <button
                       type="button"

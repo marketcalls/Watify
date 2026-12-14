@@ -3,7 +3,9 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import Brand from "@/components/Brand";
 import ThemeToggle from "@/components/ThemeToggle";
+import WaPill from "@/components/WaPill";
 import { useAuth } from "@/hooks/useAuth";
 import { useHealth } from "@/hooks/useHealth";
 
@@ -13,7 +15,7 @@ const links = [
   { href: "/groups", label: "Groups" },
   { href: "/send", label: "Send" },
   { href: "/history", label: "History" },
-  { href: "/api-keys", label: "API" },
+  { href: "/api-keys", label: "API keys" },
 ];
 
 export default function TopNav() {
@@ -35,7 +37,7 @@ export default function TopNav() {
   const linkClass = (href: string) =>
     `px-3 py-1.5 rounded-md transition ${
       pathname === href || pathname?.startsWith(`${href}/`)
-        ? "bg-zinc-100 dark:bg-zinc-900 font-medium text-zinc-900 dark:text-zinc-100"
+        ? "bg-emerald-50 dark:bg-emerald-950/60 font-medium text-emerald-800 dark:text-emerald-300"
         : "text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-900"
     }`;
 
@@ -50,17 +52,12 @@ export default function TopNav() {
   }
 
   return (
-    <header className="border-b border-zinc-200 dark:border-zinc-800 bg-white/80 dark:bg-zinc-950/80 backdrop-blur">
+    <header className="sticky top-0 z-40 border-b border-zinc-200 dark:border-zinc-800 bg-white/85 dark:bg-zinc-950/85 backdrop-blur">
       <nav
         aria-label="Main navigation"
         className="mx-auto max-w-6xl flex items-center gap-1 px-4 h-14"
       >
-        <Link
-          href={user ? "/dashboard" : "/"}
-          className="text-base font-semibold tracking-tight mr-4"
-        >
-          Watify
-        </Link>
+        <Brand href={user ? "/dashboard" : "/"} />
 
         {isLoading ? (
           // Loading: brand only, no links. Avoids flash-of-wrong-state
@@ -82,10 +79,11 @@ export default function TopNav() {
               ))}
             </ul>
             <div className="ml-auto flex items-center gap-2 sm:gap-3 text-sm">
+              <WaPill />
               <ThemeToggle />
               <Link
                 href="/profile"
-                className="hidden sm:inline text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 underline-offset-4 hover:underline"
+                className="hidden lg:inline text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 underline-offset-4 hover:underline"
                 title="Profile settings"
               >
                 {user.username}

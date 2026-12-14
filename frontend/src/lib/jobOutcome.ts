@@ -22,7 +22,7 @@ export function jobBadge(job: Pick<SendJobRead, "status" | "outcome">): Badge {
     case "none_accepted":
       return { tone: "failed", label: "failed", hint: "WhatsApp did not accept any message." };
     default:
-      return { tone: job.status, label: job.status };
+      return { tone: job.status, label: job.status.replace(/_/g, " ") };
   }
 }
 
