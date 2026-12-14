@@ -97,7 +97,7 @@ export default function ConfirmDialog({
             onClick={onConfirm}
             disabled={busy}
             className={`rounded-md px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50 ${
-              danger ? "bg-rose-600 hover:bg-rose-700" : "bg-emerald-600 hover:bg-emerald-700"
+              danger ? "bg-rose-600 hover:bg-rose-700" : "bg-emerald-700 hover:bg-emerald-800"
             }`}
           >
             {busy ? "Working..." : confirmLabel}

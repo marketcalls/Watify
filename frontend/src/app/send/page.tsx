@@ -143,11 +143,11 @@ function SendInner() {
         className="space-y-5 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5"
       >
         <div className="space-y-1">
-          <label htmlFor={ids.group} className="block text-xs uppercase tracking-wide text-zinc-500">
+          <label htmlFor={ids.group} className="block text-xs uppercase tracking-wide text-zinc-600 dark:text-zinc-400">
             Group
           </label>
           {groupsLoading && groups.length === 0 ? (
-            <p className="text-sm text-zinc-500">Loading groups...</p>
+            <p className="text-sm text-zinc-600 dark:text-zinc-400">Loading groups...</p>
           ) : groups.length === 0 ? (
             <EmptyState
               title="No groups yet"
@@ -155,7 +155,7 @@ function SendInner() {
               cta={
                 <Link
                   href="/groups"
-                  className="inline-flex rounded-md bg-emerald-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-emerald-700"
+                  className="inline-flex rounded-md bg-emerald-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-emerald-800"
                 >
                   Go to Groups
                 </Link>
@@ -177,7 +177,7 @@ function SendInner() {
             </select>
           )}
           {selectedGroup != null && selectedGroup.contact_count === 0 && (
-            <p className="text-xs text-rose-600">
+            <p role="alert" className="text-xs text-rose-600 dark:text-rose-400">
               This group has no contacts yet. Add at least one in{" "}
               <Link href="/groups" className="underline">
                 Groups
@@ -188,7 +188,7 @@ function SendInner() {
         </div>
 
         <div className="space-y-1">
-          <label htmlFor={ids.message} className="block text-xs uppercase tracking-wide text-zinc-500">
+          <label htmlFor={ids.message} className="block text-xs uppercase tracking-wide text-zinc-600 dark:text-zinc-400">
             Message
           </label>
           <textarea
@@ -200,11 +200,11 @@ function SendInner() {
             placeholder="Type the message you want to broadcast..."
             className="w-full rounded-md border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-sm font-mono"
           />
-          <div className="text-xs text-zinc-500 text-right">{message.length} / 4096</div>
+          <div className="text-xs text-zinc-600 dark:text-zinc-400 text-right">{message.length} / 4096</div>
         </div>
 
         <div className="space-y-2">
-          <span id={`${ids.when}-h`} className="block text-xs uppercase tracking-wide text-zinc-500">
+          <span id={`${ids.when}-h`} className="block text-xs uppercase tracking-wide text-zinc-600 dark:text-zinc-400">
             When
           </span>
           <div className="flex items-center gap-3" role="group" aria-labelledby={`${ids.when}-h`}>
@@ -226,20 +226,20 @@ function SendInner() {
                 onChange={(e) => setScheduleAt(e.target.value)}
                 className="rounded-md border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-2 py-1.5 text-sm"
               />
-              <p id={`${ids.when}-zone`} className="text-xs text-zinc-500">
+              <p id={`${ids.when}-zone`} className="text-xs text-zinc-600 dark:text-zinc-400">
                 Time zone: <span className="font-medium">{zoneLabel(scheduledDate ?? new Date())}</span>{" "}
                 (this computer&apos;s zone)
                 {scheduledDate && !Number.isNaN(scheduledDate.getTime())
                   ? ` — sends ${formatWithZone(scheduledDate)}`
                   : ""}
               </p>
-              {scheduleError && <p className="text-xs text-rose-600">{scheduleError}</p>}
+              {scheduleError && <p role="alert" className="text-xs text-rose-600 dark:text-rose-400">{scheduleError}</p>}
             </div>
           )}
         </div>
 
         <div className="space-y-1">
-          <label className="block text-xs uppercase tracking-wide text-zinc-500">
+          <label className="block text-xs uppercase tracking-wide text-zinc-600 dark:text-zinc-400">
             Per-recipient delay (seconds)
           </label>
           <div className="flex items-center gap-2">
@@ -250,7 +250,7 @@ function SendInner() {
               min={1}
               max={MAX_DELAY_S}
             />
-            <span className="text-zinc-500">to</span>
+            <span className="text-zinc-600 dark:text-zinc-400">to</span>
             <NumberField
               label="Max"
               value={maxDelay}
@@ -259,11 +259,11 @@ function SendInner() {
               max={MAX_DELAY_S}
             />
           </div>
-          <p className="text-xs text-zinc-500">
+          <p className="text-xs text-zinc-600 dark:text-zinc-400">
             Each recipient gets a random delay between {minDelay} and {maxDelay} seconds before its
             send. One message at a time.
           </p>
-          {rangeError && <p className="text-xs text-rose-600">{rangeError}</p>}
+          {rangeError && <p role="alert" className="text-xs text-rose-600 dark:text-rose-400">{rangeError}</p>}
         </div>
 
         {waNotReady && (
@@ -287,7 +287,7 @@ function SendInner() {
         )}
 
         <div className="flex items-center justify-between gap-3">
-          <p className="text-xs text-zinc-500">
+          <p className="text-xs text-zinc-600 dark:text-zinc-400">
             {selectedGroup
               ? `Will dispatch to ${selectedGroup.contact_count} contact${
                   selectedGroup.contact_count === 1 ? "" : "s"
@@ -297,7 +297,7 @@ function SendInner() {
           <button
             type="submit"
             disabled={!canSubmit}
-            className="rounded-md bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700 disabled:bg-zinc-300 dark:disabled:bg-zinc-700 disabled:cursor-not-allowed"
+            className="rounded-md bg-emerald-700 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-800 disabled:bg-zinc-300 dark:disabled:bg-zinc-700 disabled:cursor-not-allowed"
           >
             {submitting ? "Submitting..." : mode === "now" ? "Send Now" : "Schedule send"}
           </button>
@@ -363,7 +363,7 @@ function ModeButton({
       onClick={onClick}
       className={`rounded-md px-3 py-1.5 text-sm font-medium border transition ${
         active
-          ? "bg-emerald-600 text-white border-emerald-600"
+          ? "bg-emerald-700 text-white border-emerald-700"
           : "bg-white dark:bg-zinc-950 text-zinc-700 dark:text-zinc-300 border-zinc-300 dark:border-zinc-700 hover:bg-zinc-50 dark:hover:bg-zinc-800"
       }`}
     >
@@ -387,7 +387,7 @@ function NumberField({
 }) {
   return (
     <label className="flex items-center gap-1">
-      <span className="text-xs text-zinc-500">{label}</span>
+      <span className="text-xs text-zinc-600 dark:text-zinc-400">{label}</span>
       <input
         type="number"
         value={value}

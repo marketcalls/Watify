@@ -80,8 +80,7 @@ export const toast = {
 export default function Toaster() {
   const items = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 
-  if (items.length === 0) return null;
-
+  // The live region is always in the page, so a screen reader is already watching it when a message arrives.
   return (
     <div
       aria-live="polite"
@@ -102,7 +101,7 @@ export default function Toaster() {
           <button
             type="button"
             onClick={() => dismiss(t.id)}
-            className="float-right ml-3 text-xs text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300"
+            className="float-right ml-3 text-xs text-zinc-600 dark:text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-300"
             aria-label="Dismiss"
           >
             close

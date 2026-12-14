@@ -81,7 +81,7 @@ export default function BulkAddModal({
           <button
             type="button"
             onClick={onClose}
-            className="text-sm text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200"
+            className="text-sm text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200"
           >
             close
           </button>
@@ -104,7 +104,7 @@ export default function BulkAddModal({
             className="w-full rounded-md border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-sm font-mono"
           />
 
-          <div className="flex items-center justify-between text-xs text-zinc-500">
+          <div className="flex items-center justify-between text-xs text-zinc-600 dark:text-zinc-400">
             <span>
               {rows.length} row{rows.length === 1 ? "" : "s"} parsed
             </span>
@@ -112,12 +112,12 @@ export default function BulkAddModal({
           </div>
 
           {tooMany && (
-            <p className="text-xs text-rose-600">
+            <p role="alert" className="text-xs text-rose-600 dark:text-rose-400">
               Too many rows. The bulk endpoint accepts at most {GROUP_MAX}.
             </p>
           )}
           {!tooMany && tooManyForGroup && (
-            <p className="text-xs text-rose-600">
+            <p role="alert" className="text-xs text-rose-600 dark:text-rose-400">
               This group can only fit {remaining} more contact
               {remaining === 1 ? "" : "s"} before the 20-cap.
             </p>
@@ -157,7 +157,7 @@ export default function BulkAddModal({
             type="button"
             onClick={submit}
             disabled={!canSubmit}
-            className="rounded-md bg-emerald-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-emerald-700 disabled:bg-zinc-300 dark:disabled:bg-zinc-700 disabled:cursor-not-allowed"
+            className="rounded-md bg-emerald-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-emerald-800 disabled:bg-zinc-300 dark:disabled:bg-zinc-700 disabled:cursor-not-allowed"
           >
             {busy ? "Submitting..." : "Submit"}
           </button>

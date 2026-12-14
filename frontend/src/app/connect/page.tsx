@@ -188,7 +188,7 @@ function ConnectInner() {
             <button
               type="button"
               onClick={() => handleManualConnect()}
-              className="rounded-md bg-emerald-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-emerald-700"
+              className="rounded-md bg-emerald-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-emerald-800"
             >
               Start pairing
             </button>
@@ -389,7 +389,7 @@ function PairCodeStarter({
         <button
           type="submit"
           disabled={busy || phoneDraft.trim().length === 0}
-          className="rounded-md bg-emerald-600 px-3 py-2 text-sm font-medium text-white hover:bg-emerald-700 disabled:opacity-50"
+          className="rounded-md bg-emerald-700 px-3 py-2 text-sm font-medium text-white hover:bg-emerald-800 disabled:opacity-50"
         >
           {busy ? "Requesting..." : "Get pair code"}
         </button>
@@ -467,7 +467,7 @@ function PairingPanel({
             className={`h-72 w-72 rounded-md border border-zinc-200 dark:border-zinc-800 bg-white p-2 transition-opacity ${dim ? "opacity-30" : "opacity-100"}`}
           />
         ) : (
-          <div className="h-72 w-72 rounded-md border border-dashed border-zinc-300 dark:border-zinc-700 flex items-center justify-center text-sm text-zinc-500">
+          <div className="h-72 w-72 rounded-md border border-dashed border-zinc-300 dark:border-zinc-700 flex items-center justify-center text-sm text-zinc-600 dark:text-zinc-400">
             Waiting for QR...
           </div>
         )}
@@ -477,7 +477,7 @@ function PairingPanel({
       >
         {label}
       </div>
-      <p className="mt-2 text-xs text-zinc-500 text-center">
+      <p className="mt-2 text-xs text-zinc-600 dark:text-zinc-400 text-center">
         WhatsApp rotates this code every {QR_LIFETIME_S} seconds. The page updates automatically. If
         your phone says &quot;can&apos;t connect&quot;, the QR likely expired -- wait for the next
         one.
@@ -544,7 +544,7 @@ function ReadyPanel({
             type="button"
             onClick={handleTestSelf}
             disabled={testing}
-            className="rounded-md bg-emerald-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-emerald-700 disabled:opacity-50"
+            className="rounded-md bg-emerald-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-emerald-800 disabled:opacity-50"
           >
             {testing ? "Sending..." : "Test connection"}
           </button>

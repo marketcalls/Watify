@@ -40,7 +40,7 @@ export default function StatusBadge({
       title={hint ?? HINTS[status]}
       className={`inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium ${tone}`}
     >
-      {label ?? status}
+      {label ?? String(status).replace(/_/g, " ")}
     </span>
   );
 }

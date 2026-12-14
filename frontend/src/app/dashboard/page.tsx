@@ -1,12 +1,13 @@
 "use client";
 
 import { useMemo } from "react";
+import useSWR from "swr";
 import BackendStatus from "@/components/BackendStatus";
 import RequireAuth from "@/components/RequireAuth";
 import SoftCapBanner from "@/components/SoftCapBanner";
 import WhatsAppTile from "@/components/WhatsAppTile";
 import { useGroups } from "@/hooks/useGroups";
-import { useJobs } from "@/hooks/useJobs";
+import { jobs as jobsApi } from "@/lib/api";
 
 export default function DashboardPage() {
   return (
@@ -18,31 +19,30 @@ export default function DashboardPage() {
 
 function DashboardInner() {
   const { list: groups } = useGroups();
-  const { list: jobs } = useJobs();
+  // Exact counts from the server: adding up the (capped) jobs list undercounts on a busy day.
+  const startOfDay = useMemo(() => {
+    const d = new Date();
+    d.setHours(0, 0, 0, 0);
+    return d.toISOString();
+  }, []);
+  const { data: summary } = useSWR(["/api/jobs/summary", startOfDay], () => jobsApi.summary(startOfDay), {
+    refreshInterval: 30000,
+    revalidateOnFocus: true,
+  });
 
   const { stats, sent24h } = useMemo(() => {
     const totalContacts = groups.reduce((s, g) => s + (g.contact_count ?? 0), 0);
-    const startOfDay = new Date();
-    startOfDay.setHours(0, 0, 0, 0);
-    const cutoff24h = Date.now() - 24 * 60 * 60 * 1000;
-
-    let jobsToday = 0;
-    let sent24hCount = 0;
-    for (const j of jobs) {
-      const created = new Date(j.created_at).getTime();
-      if (created >= startOfDay.getTime()) jobsToday++;
-      if (created >= cutoff24h) sent24hCount += j.counts?.sent ?? 0;
-    }
+    const shown = (n: number | null | undefined) => (n == null ? "..." : String(n));
     return {
-      sent24h: sent24hCount,
+      sent24h: summary?.sent_24h ?? 0,
       stats: [
         { label: "Contact groups", value: String(groups.length) },
         { label: "Contacts", value: String(totalContacts) },
-        { label: "Jobs today", value: String(jobsToday) },
-        { label: "Sent to WhatsApp (24h)", value: String(sent24hCount) },
+        { label: "Jobs today", value: shown(summary?.jobs_since) },
+        { label: "Sent to WhatsApp (24h)", value: shown(summary?.sent_24h) },
       ],
     };
-  }, [groups, jobs]);
+  }, [groups, summary]);
 
   return (
     <div className="space-y-6">
@@ -65,7 +65,7 @@ function DashboardInner() {
             key={s.label}
             className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-4"
           >
-            <div className="text-xs uppercase tracking-wide text-zinc-500">{s.label}</div>
+            <div className="text-xs uppercase tracking-wide text-zinc-600 dark:text-zinc-400">{s.label}</div>
             <div className="mt-1 text-lg font-medium">{s.value}</div>
           </div>
         ))}

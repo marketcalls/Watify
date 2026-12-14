@@ -62,11 +62,11 @@ function GroupsInner() {
           <h2 className="text-sm font-semibold">Groups</h2>
 
           {isLoading && list.length === 0 ? (
-            <p className="text-sm text-zinc-500">Loading...</p>
+            <p className="text-sm text-zinc-600 dark:text-zinc-400">Loading...</p>
           ) : null}
 
           {list.length === 0 && !isLoading ? (
-            <p className="text-sm text-zinc-500">No groups yet.</p>
+            <p className="text-sm text-zinc-600 dark:text-zinc-400">No groups yet.</p>
           ) : (
             <ul className="space-y-1">
               {list.map((g) => {
@@ -83,7 +83,7 @@ function GroupsInner() {
                       }`}
                     >
                       <span className="truncate">{g.name}</span>
-                      <span className="text-xs text-zinc-500 shrink-0">
+                      <span className="text-xs text-zinc-600 dark:text-zinc-400 shrink-0">
                         {g.contact_count}/{GROUP_MAX}
                       </span>
                     </button>
@@ -99,7 +99,7 @@ function GroupsInner() {
           >
             <label
               htmlFor="new-group"
-              className="block text-xs uppercase tracking-wide text-zinc-500"
+              className="block text-xs uppercase tracking-wide text-zinc-600 dark:text-zinc-400"
             >
               New group
             </label>
@@ -114,12 +114,12 @@ function GroupsInner() {
               />
               <button
                 type="submit"
-                className="shrink-0 rounded-md bg-emerald-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-emerald-700"
+                className="shrink-0 rounded-md bg-emerald-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-emerald-800"
               >
                 Create
               </button>
             </div>
-            {createError && <p className="text-xs text-rose-600">{createError}</p>}
+            {createError && <p role="alert" className="text-xs text-rose-600 dark:text-rose-400">{createError}</p>}
           </form>
         </aside>
 
@@ -172,7 +172,7 @@ function GroupDetailPanel({
   const phoneId = useId();
 
   if (isLoading || !detail) {
-    return <p className="text-sm text-zinc-500">Loading group...</p>;
+    return <p className="text-sm text-zinc-600 dark:text-zinc-400">Loading group...</p>;
   }
 
   const remaining = GROUP_MAX - detail.contacts.length;
@@ -211,7 +211,7 @@ function GroupDetailPanel({
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 className="text-lg font-semibold">{detail.name}</h2>
-          <p className="text-xs text-zinc-500">
+          <p className="text-xs text-zinc-600 dark:text-zinc-400">
             {detail.contacts.length}/{GROUP_MAX} contacts
           </p>
         </div>
@@ -239,7 +239,7 @@ function GroupDetailPanel({
         className="flex flex-wrap items-end gap-2 rounded-md border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 p-3"
       >
         <div className="flex-1 min-w-[140px]">
-          <label htmlFor={nameId} className="block text-xs uppercase tracking-wide text-zinc-500">
+          <label htmlFor={nameId} className="block text-xs uppercase tracking-wide text-zinc-600 dark:text-zinc-400">
             Name
           </label>
           <input
@@ -253,7 +253,7 @@ function GroupDetailPanel({
           />
         </div>
         <div className="flex-1 min-w-[180px]">
-          <label htmlFor={phoneId} className="block text-xs uppercase tracking-wide text-zinc-500">
+          <label htmlFor={phoneId} className="block text-xs uppercase tracking-wide text-zinc-600 dark:text-zinc-400">
             Phone
           </label>
           <input
@@ -269,21 +269,23 @@ function GroupDetailPanel({
         <button
           type="submit"
           disabled={full}
-          className="rounded-md bg-emerald-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-emerald-700 disabled:bg-zinc-300 dark:disabled:bg-zinc-700 disabled:cursor-not-allowed"
+          className="rounded-md bg-emerald-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-emerald-800 disabled:bg-zinc-300 dark:disabled:bg-zinc-700 disabled:cursor-not-allowed"
         >
           {full ? "Group full" : "Add contact"}
         </button>
       </form>
 
-      {rowErr && <p className="text-xs text-rose-600">{rowErr}</p>}
+      {rowErr && <p role="alert" className="text-xs text-rose-600 dark:text-rose-400">{rowErr}</p>}
 
       <div className="overflow-x-auto rounded-md border border-zinc-200 dark:border-zinc-800">
         <table className="w-full text-sm">
-          <thead className="bg-zinc-50 dark:bg-zinc-950 text-left text-xs uppercase tracking-wide text-zinc-500">
+          <thead className="bg-zinc-50 dark:bg-zinc-950 text-left text-xs uppercase tracking-wide text-zinc-600 dark:text-zinc-400">
             <tr>
               <th className="px-3 py-2">Name</th>
               <th className="px-3 py-2">Phone</th>
-              <th className="px-3 py-2 w-20"></th>
+              <th className="px-3 py-2 w-20">
+                <span className="sr-only">Actions</span>
+              </th>
             </tr>
           </thead>
           <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
@@ -299,14 +301,14 @@ function GroupDetailPanel({
             ) : (
               detail.contacts.map((c) => (
                 <tr key={c.id} className="hover:bg-zinc-50 dark:hover:bg-zinc-950">
-                  <td className="px-3 py-2">{c.name}</td>
+                  <td className="px-3 py-2 [overflow-wrap:anywhere]">{c.name}</td>
                   <td className="px-3 py-2 font-mono text-xs">{c.phone_e164}</td>
                   <td className="px-3 py-2 text-right">
                     <button
                       type="button"
                       onClick={() => setRemoveTarget({ id: c.id, name: c.name })}
                       aria-label={`Remove ${c.name}`}
-                      className="text-xs text-rose-600 hover:underline"
+                      className="text-xs text-rose-600 dark:text-rose-400 hover:underline"
                     >
                       remove
                     </button>

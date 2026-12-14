@@ -1,0 +1,27 @@
+M-01 M PASS | none
+M-02 M FAIL | 504 tiny controls, e.g. 360/dashboard:2,360/api-keys:12,768/:2,768/login:2
+M-03 S FAIL | 99% under 44px (282/284)
+M-04 M FAIL | 6 of 6 rows push status/Details off screen
+M-05 S PASS | 20 buttons, 0 off screen
+M-06 C PASS | 0 text boxes overflow
+A-01 M FAIL | 256 nodes: /login:1 /register:1 /dashboard:5 /groups:28 /send:11 /history:209 /profile:1
+A-02 M FAIL | 6 nodes: /:1 /groups:2 /send:1 /history:2
+A-03 C PARTIAL | heading-order,empty-table-header
+A-04 M PASS | structure issues: none; 10/10 distinct titles
+A-05 S PASS | Skip to content, target true, focused width 122
+A-06 S PASS | 0 pages without
+A-07 S FAIL | reduced-motion css: false, animated elements: true
+A-08 S PASS | 12/12
+A-09 M PASS | labelled true, focus in true, trap true, esc closes true, focus back true
+A-10 S FAIL | 0 live regions on load
+A-11 S FAIL | alert true, field linked false
+S-01 M FAIL | raw code shown true, friendly false, announced false
+S-02 S PASS | shown
+S-03 M PASS | badge true, button true, dialog true
+S-04 S PASS | add
+P-01 M FAIL | no control found
+P-02 M FAIL | no control found
+P-03 S FAIL | no note
+D-01 M FAIL | tile 234, true 284
+D-02 S PASS | tile 51, true 51
+D-03 S FAIL | status 422, sent_24h undefined

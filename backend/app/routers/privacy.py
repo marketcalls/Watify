@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 
 from app import privacy
 from app.jid import InvalidPhoneError
+from app.settings import settings
 
 router = APIRouter(prefix="/api", tags=["privacy"])
 
@@ -16,6 +17,12 @@ router = APIRouter(prefix="/api", tags=["privacy"])
 class EraseRequest(BaseModel):
     phone: str = Field(min_length=3, max_length=40)
     confirm: bool = Field(default=False, description="Must be true: erasing cannot be undone.")
+
+
+@router.get("/privacy/info")
+def privacy_info() -> dict:
+    """What the privacy page shows: how long history is kept and whether the WhatsApp session is encrypted."""
+    return {"retention_days": settings.retention_days, "session_encrypted": bool(settings.session_encryption_key)}
 
 
 @router.get("/export")

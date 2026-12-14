@@ -68,19 +68,19 @@ export default function JobRow({
 
   return (
     <>
-      <tr className="border-t border-zinc-200 dark:border-zinc-800">
-        <td className="px-3 py-2 align-top font-mono text-xs">#{job.id}</td>
-        <td className="px-3 py-2 align-top">
+      <tr className="border-t border-zinc-200 dark:border-zinc-800 max-sm:block max-sm:p-3">
+        <td className="px-3 py-2 align-top font-mono text-xs max-sm:inline-block max-sm:px-0 max-sm:py-1 max-sm:mr-2">#{job.id}</td>
+        <td className="px-3 py-2 align-top max-sm:inline-block max-sm:px-0 max-sm:py-1 max-sm:font-medium">
           {job.group_name}
           {job.group_deleted && (
-            <span className="ml-1 text-xs text-zinc-500" title="This group was deleted. The record of what was sent is kept.">
+            <span className="ml-1 text-xs text-zinc-600 dark:text-zinc-400" title="This group was deleted. The record of what was sent is kept.">
               (deleted)
             </span>
           )}
         </td>
-        <td className="px-3 py-2 align-top">
-          <div className="text-sm">{job.message_preview}</div>
-          <div className="text-xs text-zinc-500 mt-0.5">
+        <td className="px-3 py-2 align-top max-sm:block max-sm:px-0 max-sm:py-1 max-sm:break-words">
+          <div className="text-sm break-words">{job.message_preview}</div>
+          <div className="text-xs text-zinc-600 dark:text-zinc-400 mt-0.5">
             {when}
             {job.api_key_name ? ` · asked for by key "${job.api_key_name}"` : ""}
             {job.resend_of ? ` · resend of #${job.resend_of}` : ""}
@@ -91,16 +91,17 @@ export default function JobRow({
             </div>
           )}
         </td>
-        <td className="px-3 py-2 align-top">
+        <td className="px-3 py-2 align-top max-sm:inline-block max-sm:px-0 max-sm:py-1 max-sm:mr-3">
           {(() => {
             const b = jobBadge(job);
             return <StatusBadge status={b.tone} label={b.label} hint={b.hint} />;
           })()}
         </td>
         <td
-          className="px-3 py-2 align-top text-xs"
+          className="px-3 py-2 align-top text-xs max-sm:inline-block max-sm:px-0 max-sm:py-1"
           title="Accepted by WhatsApp / total. Delivery is not confirmed."
         >
+          <span className="sm:hidden text-zinc-600 dark:text-zinc-400">Sent: </span>
           <span className="text-emerald-700 dark:text-emerald-300">{counts.sent}</span>
           {" / "}
           {counts.total}
@@ -109,7 +110,7 @@ export default function JobRow({
           )}
           {(counts.unconfirmed ?? 0) > 0 && (
             <span
-              className="text-orange-600 dark:text-orange-400"
+              className="text-orange-700 dark:text-orange-400"
               title="No answer from WhatsApp: these may or may not have arrived."
             >
               {" "}
@@ -117,7 +118,7 @@ export default function JobRow({
             </span>
           )}
         </td>
-        <td className="px-3 py-2 align-top text-right whitespace-nowrap">
+        <td className="px-3 py-2 align-top text-right whitespace-nowrap max-sm:block max-sm:px-0 max-sm:py-1 max-sm:text-left">
           <button
             type="button"
             onClick={() => setOpen((v) => !v)}
@@ -131,7 +132,7 @@ export default function JobRow({
                 type="button"
                 disabled={deciding}
                 onClick={() => decide(true)}
-                className="text-xs font-medium text-emerald-700 hover:underline mr-3 disabled:opacity-50"
+                className="text-xs font-medium text-emerald-700 dark:text-emerald-400 hover:underline mr-3 disabled:opacity-50"
               >
                 approve
               </button>
@@ -139,7 +140,7 @@ export default function JobRow({
                 type="button"
                 disabled={deciding}
                 onClick={() => decide(false)}
-                className="text-xs font-medium text-rose-600 hover:underline mr-3 disabled:opacity-50"
+                className="text-xs font-medium text-rose-600 dark:text-rose-400 hover:underline mr-3 disabled:opacity-50"
               >
                 reject
               </button>
@@ -149,7 +150,7 @@ export default function JobRow({
             <button
               type="button"
               onClick={() => setConfirmCancel(true)}
-              className="text-xs text-rose-600 hover:underline"
+              className="text-xs text-rose-600 dark:text-rose-400 hover:underline"
             >
               cancel
             </button>
@@ -157,17 +158,17 @@ export default function JobRow({
         </td>
       </tr>
       {open && (
-        <tr className="border-t border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950">
-          <td colSpan={6} className="px-3 py-3">
+        <tr className="border-t border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 max-sm:block">
+          <td colSpan={6} className="px-3 py-3 max-sm:block max-sm:px-3">
             {!detail ? (
-              <p className="text-xs text-zinc-500">Loading attempts...</p>
+              <p className="text-xs text-zinc-600 dark:text-zinc-400">Loading attempts...</p>
             ) : (
               <div className="space-y-2">
                 <div className="text-xs">
-                  <span className="text-zinc-500">Message: </span>
+                  <span className="text-zinc-600 dark:text-zinc-400">Message: </span>
                   <span className="font-mono whitespace-pre-wrap">{detail.message}</span>
                 </div>
-                <div className="text-xs text-zinc-500">
+                <div className="text-xs text-zinc-600 dark:text-zinc-400">
                   Per-recipient delay: {detail.min_delay_s}-{detail.max_delay_s}s
                 </div>
                 {onResend &&
@@ -188,8 +189,9 @@ export default function JobRow({
                       </button>
                     </div>
                   )}
+                <div className="overflow-x-auto">
                 <table className="w-full text-xs mt-1">
-                  <thead className="text-left text-zinc-500">
+                  <thead className="text-left text-zinc-600 dark:text-zinc-400">
                     <tr>
                       <th className="px-2 py-1">Contact</th>
                       <th className="px-2 py-1">Phone</th>
@@ -201,14 +203,22 @@ export default function JobRow({
                   <tbody>
                     {detail.attempts.length === 0 ? (
                       <tr>
-                        <td colSpan={5} className="px-2 py-2 text-zinc-500">
+                        <td colSpan={5} className="px-2 py-2 text-zinc-600 dark:text-zinc-400">
                           No attempts yet.
                         </td>
                       </tr>
                     ) : (
                       detail.attempts.map((a) => (
                         <tr key={a.id} className="border-t border-zinc-200 dark:border-zinc-800">
-                          <td className="px-2 py-1">{a.contact_name}</td>
+                          <td className="px-2 py-1">
+                            {a.contact_name === "(erased)" ? (
+                              <span className="italic text-zinc-600 dark:text-zinc-400" title="This person asked for their data to be erased.">
+                                (erased)
+                              </span>
+                            ) : (
+                              a.contact_name
+                            )}
+                          </td>
                           <td className="px-2 py-1 font-mono">{a.contact_phone_redacted}</td>
                           <td className="px-2 py-1">
                             <StatusBadge status={a.status} />
@@ -225,6 +235,7 @@ export default function JobRow({
                     )}
                   </tbody>
                 </table>
+                </div>
               </div>
             )}
           </td>

@@ -58,10 +58,20 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
   }
   if (!res.ok) {
     const body = await parseBody(res);
-    const message =
+    let message =
       typeof body === "object" && body && "error" in body
         ? String((body as { error: unknown }).error)
         : `HTTP ${res.status}`;
+    // "Busy" and "storage" errors come with a plain sentence that says to try again: show that, never the code.
+    if (res.status === 503 || res.status === 429) {
+      const detail = typeof body === "object" && body ? (body as { detail?: unknown }).detail : null;
+      message =
+        typeof detail === "string" && detail
+          ? detail
+          : res.status === 503
+            ? "The server is busy or cannot save right now. Nothing was changed; please try again in a moment."
+            : "Too many requests. Please wait a moment and try again.";
+    }
     throw new ApiError(res.status, message, body);
   }
   return (await parseBody(res)) as T;
@@ -304,8 +314,13 @@ export type SendRequest = {
   max_delay_s: number;
 };
 
+export type JobsSummary = { sent_24h: number; jobs_24h: number; jobs_since: number | null };
+
 export const jobs = {
   list: () => api.get<SendJobRead[]>("/api/jobs"),
+  /** Exact counts from the database (the list is capped). `since` is a zone-aware time, e.g. the start of today. */
+  summary: (since?: string) =>
+    api.get<JobsSummary>(`/api/jobs/summary${since ? `?since=${encodeURIComponent(since)}` : ""}`),
   get: (id: number) => api.get<SendJobDetail>(`/api/jobs/${id}`),
   create: (body: SendRequest) => api.post<SendJobRead>("/api/send", body),
   cancel: (id: number) => api.del<void>(`/api/jobs/${id}`),

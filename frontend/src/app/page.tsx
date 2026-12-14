@@ -63,7 +63,7 @@ export default function HeroPage() {
       </section>
 
       <section>
-        <p className="text-center text-xs uppercase tracking-widest text-zinc-500 dark:text-zinc-400">
+        <p className="text-center text-xs uppercase tracking-widest text-zinc-600 dark:text-zinc-400">
           Built with
         </p>
         <div className="mt-3 flex flex-wrap justify-center gap-2 text-sm">
@@ -90,7 +90,7 @@ export default function HeroPage() {
         />
       </section>
 
-      <footer className="border-t border-zinc-200 dark:border-zinc-800 pt-6 text-xs text-zinc-500 dark:text-zinc-400">
+      <footer className="border-t border-zinc-200 dark:border-zinc-800 pt-6 text-xs text-zinc-600 dark:text-zinc-400">
         Watify is single-user. Built on the unofficial wars library; see
         <code className="mx-1 rounded bg-zinc-100 dark:bg-zinc-900 px-1 py-0.5">docs/wars.md</code>
         for risk notes.
@@ -105,7 +105,7 @@ function Stat({ value, label }: { value: string; label: string }) {
       <span className="text-2xl font-semibold tracking-tight text-zinc-900 dark:text-white">
         {value}
       </span>
-      <span className="text-xs uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+      <span className="text-xs uppercase tracking-wider text-zinc-600 dark:text-zinc-400">
         {label}
       </span>
     </div>
@@ -123,7 +123,7 @@ function Chip({ children }: { children: React.ReactNode }) {
 function FeatureCard({ title, body }: { title: string; body: string }) {
   return (
     <div className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/60 p-5">
-      <h3 className="text-base font-semibold">{title}</h3>
+      <h2 className="text-base font-semibold">{title}</h2>
       <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">{body}</p>
     </div>
   );

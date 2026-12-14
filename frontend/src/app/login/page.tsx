@@ -100,6 +100,8 @@ function LoginForm() {
             autoComplete="username"
             required
             value={username}
+            aria-invalid={err ? true : undefined}
+            aria-describedby={err ? "login-error" : undefined}
             onChange={(e) => setUsername(e.target.value)}
             className="w-full rounded border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 py-2 text-sm"
           />
@@ -116,10 +118,12 @@ function LoginForm() {
             required
             minLength={12}
             value={password}
+            aria-invalid={err ? true : undefined}
+            aria-describedby={err ? "login-error" : undefined}
             onChange={(e) => setPassword(e.target.value)}
             className="w-full rounded border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 py-2 text-sm"
           />
-          <p className="mt-1 text-xs text-zinc-500">At least 12 characters.</p>
+          <p className="mt-1 text-xs text-zinc-600 dark:text-zinc-400">At least 12 characters.</p>
         </div>
 
         {err && <ErrorPanel state={err} />}
@@ -163,6 +167,7 @@ function ErrorPanel({ state }: { state: NonNullable<ErrorState> }) {
   }
   return (
     <div
+      id="login-error"
       role="alert"
       className="rounded border border-red-300 dark:border-red-800 bg-red-50 dark:bg-red-950 text-red-800 dark:text-red-200 px-3 py-2 text-sm"
     >

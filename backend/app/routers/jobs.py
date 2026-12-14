@@ -4,7 +4,7 @@ import hashlib
 import json
 import re
 import threading
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Literal
 
 from apscheduler.triggers.date import DateTrigger
@@ -692,6 +692,34 @@ def list_jobs(
         _job_to_read(session, j, group_name=g.name if g else None, counts=counts[j.id], key_names=names)
         for j, g in rows
     ]
+
+
+class JobsSummary(BaseModel):
+    sent_24h: int = Field(description="Messages WhatsApp accepted in the last 24 hours (the number the daily cap counts)")
+    jobs_24h: int = Field(description="Jobs created in the last 24 hours")
+    jobs_since: int | None = Field(default=None, description="Jobs created since `since`; null when `since` is not given")
+
+
+@router.get("/api/jobs/summary", response_model=JobsSummary, dependencies=[Depends(scope("jobs:read"))])
+def jobs_summary(
+    since: datetime | None = Query(default=None, description="Also count jobs created since this time (a zone-aware timestamp, for example the start of the user's day)"),
+    session: Session = Depends(get_session),
+) -> JobsSummary:
+    """Exact counts for dashboards, from the database, however many jobs there are. (The jobs list
+    is capped, so adding up its pages undercounts on a busy day.)"""
+    cutoff = datetime.now(timezone.utc) - timedelta(hours=24)
+    sent = session.exec(
+        select(func.count()).select_from(SendAttempt).where(
+            SendAttempt.status == AttemptStatus.sent, SendAttempt.sent_at >= cutoff
+        )
+    ).one()
+    day = session.exec(select(func.count()).select_from(SendJob).where(SendJob.created_at >= cutoff)).one()
+    since_n = None
+    if since is not None:
+        since_n = session.exec(
+            select(func.count()).select_from(SendJob).where(SendJob.created_at >= as_utc(since))
+        ).one()
+    return JobsSummary(sent_24h=int(sent), jobs_24h=int(day), jobs_since=None if since_n is None else int(since_n))
 
 
 @router.get(

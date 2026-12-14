@@ -48,12 +48,47 @@ body {
   color: var(--foreground);
 }
 
-/* Phone: make touch targets at least ~36px tall so they are easy to tap. */
+/* Every control is at least 24 x 24 px (WCAG 2.2 AA), including the small text buttons in tables. */
+button,
+[role="button"],
+summary {
+  min-height: 24px;
+  min-width: 24px;
+}
+input[type="checkbox"],
+input[type="radio"] {
+  width: 1.5rem;
+  height: 1.5rem;
+  flex: none;
+}
+nav a,
+header a[href] {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+}
+
+/* Phone: touch targets are at least 44px tall (WCAG 2.5.5 / Apple HIG). */
 @media (max-width: 640px) {
   button,
+  [role="button"],
   [type="submit"],
   select,
+  summary,
+  nav a,
   input:not([type="checkbox"]):not([type="radio"]) {
-    min-height: 36px;
+    min-height: 44px;
+  }
+}
+
+/* People who ask their system for less motion get none. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }
