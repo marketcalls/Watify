@@ -5,6 +5,7 @@ names the setting. Runs when app.main is imported, before anything opens a file.
 from __future__ import annotations
 
 import os
+import sqlite3
 from pathlib import Path
 
 from app.settings import settings
@@ -34,7 +35,39 @@ def problems() -> list[str]:
     return out
 
 
+def database_problem() -> str | None:
+    """Why the database file cannot be trusted, or None. A missing or empty file
+    is fine (a first start creates it). Read-only, so the file is never touched."""
+    path = Path(settings.app_db)
+    try:
+        if not path.exists() or path.stat().st_size == 0:
+            return None
+    except OSError:
+        return None
+    try:
+        con = sqlite3.connect(f"file:{path.resolve().as_posix()}?mode=ro", uri=True, timeout=5)
+        try:
+            rows = [r[0] for r in con.execute("PRAGMA quick_check(5)").fetchall()]
+        finally:
+            con.close()
+    except sqlite3.OperationalError:
+        return None  # locked or not openable read-only: let the app's own open report it
+    except sqlite3.DatabaseError as e:
+        return str(e)
+    return None if rows == ["ok"] else "; ".join(rows)[:200]
+
+
 def validate() -> None:
     found = problems()
+    if not found:
+        bad = database_problem()
+        if bad:
+            raise SystemExit(
+                f"Watify cannot start: the database file WATIFY_APP_DB={settings.app_db} is damaged ({bad}).\n"
+                "It has NOT been changed or replaced. Restore the newest backup into a fresh folder:\n"
+                "  python scripts/backup.py restore <backup folder> --to <new folder>\n"
+                "(backups are in /var/lib/watify-backups on a standard install), then point WATIFY_APP_DB at the "
+                "restored app.db. Keep the damaged file for inspection."
+            )
     if found:
         raise SystemExit("Watify cannot start, fix these settings:\n  - " + "\n  - ".join(found))

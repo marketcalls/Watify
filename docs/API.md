@@ -194,6 +194,7 @@ Every reply carries an `X-Request-ID` header, and every JSON error body carries 
 | 409 | `group_full`, `group_name_taken`, `duplicate_contact`, `group_has_active_jobs`, `no_saved_session`, `idempotency_conflict`, `not_awaiting_approval`, `job_not_finished`, `nothing_to_resend`. |
 | 422 | Invalid input: a phone without a country code (the sentence is in `error`), `group_has_no_contacts`, `schedule_invalid`, `schedule_in_past`, `delay_too_short`, `phone_not_allowed` (a key may not start pairing), `sync_rejected`, `number_out_of_range` (a number too large for the database, such as an id of 99999999999999999999), or a missing or too-long field (FastAPI's format). |
 | 429 | `daily_cap` (section 4); more than 5 send requests a minute (wait and retry); or ten wrong keys within 10 minutes from one address locks that address out of key requests for 15 minutes (`too_many_failed_keys`; the `Retry-After` header says how long), even for a correct key. The send limit answer (`rate_limited`) gives `retry_after` in seconds. Your website login is not affected. |
+| 503 | Temporary, nothing was saved, try again: `database_busy` (the database was locked for more than 5 seconds) or `storage_unavailable` (the server's disk is full or read-only). Both carry `retry_after` and a `Retry-After` header. `auth_not_configured` means the server has no valid app secret; `GET /api/ready` also answers 503 when the app cannot work. |
 
 ## 6. Connection problems and reconnecting
 

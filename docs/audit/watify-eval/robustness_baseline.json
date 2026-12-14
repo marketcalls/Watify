@@ -1,0 +1,177 @@
+[
+ {
+  "id": "K-01",
+  "tier": "M",
+  "desc": "hard kill mid-job: after restart the job is closed (not running), nothing was sent twice, finished work is kept, the one in flight is marked unconfirmed and the rest not attempted",
+  "result": "PASS",
+  "actual": "('failed', ['sent', 'unconfirmed', 'failed', 'failed'], 1)"
+ },
+ {
+  "id": "K-02",
+  "tier": "M",
+  "desc": "after the restart the cut-off job is NOT resumed (nothing sent after the crash)",
+  "result": "PASS",
+  "actual": "(1, 1)"
+ },
+ {
+  "id": "K-03",
+  "tier": "M",
+  "desc": "a scheduled job survives a hard kill and restart: it still goes out, exactly once",
+  "result": "PASS",
+  "actual": "('completed', 1)"
+ },
+ {
+  "id": "K-04",
+  "tier": "M",
+  "desc": "hard kill during a burst of writes: database intact and every write that was confirmed (201) is still there",
+  "result": "PASS",
+  "actual": "(48, 0)"
+ },
+ {
+  "id": "K-05",
+  "tier": "S",
+  "desc": "five hard kills and restarts in a row: it comes back every time with its data and no duplicate scheduler entries",
+  "result": "PASS",
+  "actual": "[True, True, True, True, True]"
+ },
+ {
+  "id": "L-01",
+  "tier": "M",
+  "desc": "a database locked for 9 s: a write gets a clean 503 (JSON, Retry-After), never a 500 or a hang; reads keep working; the next write works",
+  "result": "FAIL",
+  "actual": "(500, 5.7, 200, 201)"
+ },
+ {
+  "id": "L-02",
+  "tier": "S",
+  "desc": "a 2 s lock is absorbed: the write waits and succeeds",
+  "result": "PASS",
+  "actual": "201"
+ },
+ {
+  "id": "L-03",
+  "tier": "M",
+  "desc": "ten parallel writes during a lock: each is 201 (and exists) or a clean 503; none is lost or a 500",
+  "result": "FAIL",
+  "actual": "(0, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9])"
+ },
+ {
+  "id": "D-01",
+  "tier": "M",
+  "desc": "storage full: writes answer a clean 503 (not 500), reads and health keep working, writes work again once space returns",
+  "result": "FAIL",
+  "actual": "(500, 200, 200, 201)"
+ },
+ {
+  "id": "D-02",
+  "tier": "M",
+  "desc": "a short storage fault in the middle of a send job does not leave the job stuck 'running' forever",
+  "result": "FAIL",
+  "actual": "('running', {'total': 3, 'pending': 3, 'sent': 0, 'failed': 0, 'skipped': 0, 'unconfirmed': 0})"
+ },
+ {
+  "id": "D-03",
+  "tier": "S",
+  "desc": "after the fault the app is still ready and serving (no crashed worker threads)",
+  "result": "PASS",
+  "actual": "200"
+ },
+ {
+  "id": "C-01",
+  "tier": "M",
+  "desc": "a truncated database file at start-up: refuses to start with a message that says the database is damaged and points to restoring a backup, and the original file is untouched",
+  "result": "FAIL",
+  "actual": "(3, True, 'ERROR:    Application startup failed. Exiting.')"
+ },
+ {
+  "id": "C-02",
+  "tier": "M",
+  "desc": "a garbage database file at start-up: refuses to start with a message that says the database is damaged and points to restoring a backup, and the original file is untouched",
+  "result": "FAIL",
+  "actual": "(3, True, 'ERROR:    Application startup failed. Exiting.')"
+ },
+ {
+  "id": "C-03",
+  "tier": "S",
+  "desc": "a corrupt saved WhatsApp session does not stop the app: it starts, serves data, and reports WhatsApp as not connected",
+  "result": "PASS",
+  "actual": "(True, 200, 'disconnected')"
+ },
+ {
+  "id": "W-01",
+  "tier": "M",
+  "desc": "unexpected exceptions from the WhatsApp layer (not just 'refused'): the job still finishes, the other recipients are still sent, the failures say why",
+  "result": "PASS",
+  "actual": "['failed', 'sent', 'failed', 'sent']"
+ },
+ {
+  "id": "W-02",
+  "tier": "M",
+  "desc": "a slow WhatsApp (5 s per message): the website stays responsive (<2 s) and a second job waits its turn and then runs",
+  "result": "PASS",
+  "actual": "(0.03, 'completed', 'completed')"
+ },
+ {
+  "id": "W-03",
+  "tier": "S",
+  "desc": "if the connection-state check itself blows up, the job still ends (failed with a reason) instead of staying 'running'",
+  "result": "PASS",
+  "actual": "failed"
+ },
+ {
+  "id": "W-04",
+  "tier": "S",
+  "desc": "an unexpected error inside the job runner ends the job as failed with every recipient accounted for; the next job still runs",
+  "result": "PASS",
+  "actual": "failed"
+ },
+ {
+  "id": "W-05",
+  "tier": "S",
+  "desc": "after all those faults a normal job still completes",
+  "result": "PASS",
+  "actual": "completed"
+ },
+ {
+  "id": "X-01",
+  "tier": "M",
+  "desc": "30 parallel creates of the same group name: exactly one is made, the rest are 409, none is a 500",
+  "result": "PASS",
+  "actual": "(1, 29, [])"
+ },
+ {
+  "id": "X-02",
+  "tier": "S",
+  "desc": "20 parallel adds of the same phone to one group: one is made, the rest are 409, none is a 500",
+  "result": "PASS",
+  "actual": "(1, [201, 409])"
+ },
+ {
+  "id": "X-03",
+  "tier": "M",
+  "desc": "20 parallel requests with the same Idempotency-Key: exactly one job exists, every caller gets that same job, none is a 500",
+  "result": "PASS",
+  "actual": "(1, 1, [200, 201])"
+ },
+ {
+  "id": "X-04",
+  "tier": "M",
+  "desc": "deleting a group while its job runs: refused cleanly (409), the job finishes, history is kept",
+  "result": "PASS",
+  "actual": "(409, 'completed')"
+ },
+ {
+  "id": "X-05",
+  "tier": "S",
+  "desc": "150 mixed parallel requests (create, rename, read, list): no 500, nothing hangs",
+  "result": "PASS",
+  "actual": "(0, 3.0)"
+ },
+ {
+  "id": "R-01",
+  "tier": "S",
+  "desc": "four restarts with a scheduled job waiting: still exactly one scheduler entry and one job, still scheduled",
+  "result": "PASS",
+  "actual": "(1, 1, 'scheduled')"
+ }
+]

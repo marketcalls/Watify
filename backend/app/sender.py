@@ -16,6 +16,7 @@ import threading
 import time
 from datetime import datetime, timezone
 
+from sqlalchemy.exc import OperationalError
 from sqlmodel import Session, select
 
 from app import caps
@@ -41,6 +42,26 @@ READY_WAIT_S = 30.0
 # One job at a time: two jobs sending together would interleave their messages
 # and break the pause between them. Others wait here, still "pending".
 _SEND_LOCK = threading.Lock()
+
+
+def _commit_retry(s: Session, apply, what: str, tries: int = 8) -> None:
+    """Save a result, riding out a short database fault (locked, or storage briefly
+    full). `apply` sets the fields and adds the rows; after a failed commit the
+    session is rolled back and `apply` runs again, so nothing is half saved. Gives
+    up after about half a minute and raises (the start-up repair then closes the job)."""
+    delay = 1.0
+    for n in range(1, tries + 1):
+        try:
+            apply()
+            s.commit()
+            return
+        except OperationalError as e:
+            s.rollback()
+            if n == tries:
+                raise
+            log.warning("send_job: could not save %s (%s); retrying in %.0fs", what, str(getattr(e, "orig", e))[:80], delay)
+            time.sleep(delay)
+            delay = min(delay * 1.6, 8.0)
 
 
 def _now() -> datetime:
@@ -89,10 +110,12 @@ def _run_send_job(job_id: int) -> None:
             log.info("send_job %s: not started (status %s)", job_id, job.status)
             return
 
-        job.status = JobStatus.running
-        job.started_at = _now()
-        s.add(job)
-        s.commit()
+        def _mark_running() -> None:
+            job.status = JobStatus.running
+            job.started_at = _now()
+            s.add(job)
+
+        _commit_retry(s, _mark_running, "job start")
         s.refresh(job)
 
         # A job made with an API key already holds its recipients, fixed when it
@@ -142,11 +165,14 @@ def _run_send_job(job_id: int) -> None:
                     c = s.get(Contact, attempt.contact_id)
                     phone = c.phone_e164 if c else None
                 if not phone:
-                    attempt.status = AttemptStatus.failed
-                    attempt.error = "contact_missing"
                     any_failed = True
-                    s.add(attempt)
-                    s.commit()
+
+                    def _no_contact() -> None:
+                        attempt.status = AttemptStatus.failed
+                        attempt.error = "contact_missing"
+                        s.add(attempt)
+
+                    _commit_retry(s, _no_contact, "recipient result")
                     continue
 
                 lo = max(1, job.min_delay_s)
@@ -167,10 +193,12 @@ def _run_send_job(job_id: int) -> None:
                 if current.status == JobStatus.cancelled:
                     break
                 if _is_opted_out(s, phone):
-                    attempt.status = AttemptStatus.skipped
-                    attempt.error = "opted_out"
-                    s.add(attempt)
-                    s.commit()
+                    def _opted_out() -> None:
+                        attempt.status = AttemptStatus.skipped
+                        attempt.error = "opted_out"
+                        s.add(attempt)
+
+                    _commit_retry(s, _opted_out, "recipient result")
                     continue
                 over = caps.room_for_one_more(s, job.api_key_id, job_id)
                 if over:
@@ -188,31 +216,34 @@ def _run_send_job(job_id: int) -> None:
                 # After one full wait with no recovery, don't make every
                 # remaining recipient wait again: fail them fast, but keep
                 # checking so a recovery mid-job is still picked up.
+                # What happened to this recipient, held in plain variables so a
+                # failed save can be repeated without sending again.
                 state = _wait_until_ready(0 if outage else READY_WAIT_S)
                 outage = state != "ready"
+                result: dict = {}
                 if state != "ready":
-                    attempt.status = AttemptStatus.failed
-                    attempt.error = f"wa_not_ready:{state}"
+                    result = {"status": AttemptStatus.failed, "error": f"wa_not_ready:{state}"}
                     any_failed = True
                 else:
                     try:
                         # Blocks until WhatsApp accepts or refuses this one
                         # message; "sent" below means accepted, with its id.
-                        attempt.message_id = WaSingleton.send_to(phone, job.message)
-                        attempt.status = AttemptStatus.sent
-                        attempt.sent_at = _now()
+                        mid = WaSingleton.send_to(phone, job.message)
+                        result = {"status": AttemptStatus.sent, "message_id": mid, "sent_at": _now()}
                     except SendTimeout as e:
                         # No answer: it may still arrive. Not the same as refused.
-                        attempt.status = AttemptStatus.unconfirmed
-                        attempt.error = str(e)[:512]
+                        result = {"status": AttemptStatus.unconfirmed, "error": str(e)[:512]}
                         any_failed = True
                     except Exception as e:  # noqa: BLE001
-                        attempt.status = AttemptStatus.failed
-                        attempt.error = str(e)[:512]
+                        result = {"status": AttemptStatus.failed, "error": (str(e) or type(e).__name__)[:512]}
                         any_failed = True
 
-                s.add(attempt)
-                s.commit()
+                def _save_result() -> None:
+                    for k, v in result.items():
+                        setattr(attempt, k, v)
+                    s.add(attempt)
+
+                _commit_retry(s, _save_result, "recipient result")
         except Exception as e:  # noqa: BLE001
             # Never leave the job "running": record what happened and fall
             # through to the final status below.
@@ -222,29 +253,33 @@ def _run_send_job(job_id: int) -> None:
             s.rollback()
 
         if crashed:
-            for a in pending:
-                s.refresh(a)
-                if a.status == AttemptStatus.pending:
-                    a.status = AttemptStatus.failed
-                    a.error = f"job_aborted: {crashed}"[:512]
-                    s.add(a)
-            s.commit()
+            def _abort_rest() -> None:
+                for a in pending:
+                    s.refresh(a)
+                    if a.status == AttemptStatus.pending:
+                        a.status = AttemptStatus.failed
+                        a.error = f"job_aborted: {crashed}"[:512]
+                        s.add(a)
+
+            _commit_retry(s, _abort_rest, "aborted recipients")
 
         # Final status
         job = s.get(SendJob, job_id)
         if job is None:
             return
-        if job.status == JobStatus.cancelled:
-            # Whatever was never sent is not "pending" any more.
-            for a in pending:
-                s.refresh(a)
-                if a.status == AttemptStatus.pending:
-                    a.status = AttemptStatus.skipped
-                    a.error = "cancelled"
-                    s.add(a)
-        else:
-            job.status = JobStatus.failed if any_failed else JobStatus.completed
-        job.finished_at = _now()
-        s.add(job)
-        s.commit()
+        def _finish() -> None:
+            if job.status == JobStatus.cancelled:
+                # Whatever was never sent is not "pending" any more.
+                for a in pending:
+                    s.refresh(a)
+                    if a.status == AttemptStatus.pending:
+                        a.status = AttemptStatus.skipped
+                        a.error = "cancelled"
+                        s.add(a)
+            else:
+                job.status = JobStatus.failed if any_failed else JobStatus.completed
+            job.finished_at = _now()
+            s.add(job)
+
+        _commit_retry(s, _finish, "job result")
     log.info("send_job %s: finished", job_id)

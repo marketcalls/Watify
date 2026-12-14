@@ -5,7 +5,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from sqlalchemy.exc import StatementError
+from sqlalchemy.exc import OperationalError, StatementError
 from slowapi.errors import RateLimitExceeded
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
@@ -216,6 +216,29 @@ async def statement_error_handler(request: Request, exc: StatementError) -> JSON
     if isinstance(exc.orig, OverflowError):
         return _too_big(request)
     return await unhandled_exception_handler(request, exc)
+
+
+_STORAGE_WORDS = ("disk is full", "disk i/o error", "readonly database", "unable to open", "no space")
+
+
+@app.exception_handler(OperationalError)
+async def database_busy_handler(request: Request, exc: OperationalError) -> JSONResponse:
+    """A locked or full database is a temporary condition, not a bug: say so
+    with a 503 and Retry-After so clients (and the website) can try again,
+    instead of a 500 that looks like a crash. Anything else stays a 500."""
+    text = str(getattr(exc, "orig", exc)).lower()
+    if "locked" in text or "busy" in text:
+        code, detail = "database_busy", "The database is busy. Try again in a few seconds."
+    elif any(w in text for w in _STORAGE_WORDS):
+        log.error("storage problem on %s %s: %s", request.method, request.url.path, text)
+        code, detail = "storage_unavailable", "The server cannot write to its storage right now. Nothing was saved; try again shortly."
+    else:
+        return await unhandled_exception_handler(request, exc)
+    return JSONResponse(
+        status_code=503,
+        content={"error": code, "detail": detail, "retry_after": 5},
+        headers={"Retry-After": "5"},
+    )
 
 
 @app.exception_handler(Exception)
