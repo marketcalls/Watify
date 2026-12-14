@@ -84,6 +84,8 @@ A request without the needed scope gets `403 insufficient_scope` and the scope's
 | `GET /api/optout` | groups:read | The do-not-message list. |
 | `POST /api/optout` | optout:write | `{"phone": "+919876543210", "note": "asked to stop"}`. Adding twice is harmless. |
 | `DELETE /api/optout/{phone}` | website only | Only the owner can take a number off the list. |
+| `GET /api/export` | website only | Everything Watify stores as one JSON file (groups, contacts, every job with its recipients, the do-not-message list, key names and scopes without secrets, the audit trail). |
+| `POST /api/privacy/erase` | website only | `{"phone": "+919876543210", "confirm": true}` removes that person's number and name from contacts, from every job's recipient history and from the audit trail; job counts stay correct, the do-not-message entry (if any) is kept. Returns what was removed. Without `confirm: true` it is `422`. |
 | `GET /api/wa/state` | wa:read | `{"state": "ready", "session_saved": true, "link_lost": false, "problem_code": null, ...}`. When the link drops unexpectedly `link_lost` is true with `lost_since`, and `problem_code` is `link_lost` (Watify is retrying) or `relink_needed` (the phone removed the device; the owner must scan a new QR). `problem` is a sentence for people. |
 | `POST /api/wa/connect` | wa:control | Reconnect the saved session. A key cannot send a `phone`; with no saved session: `409 no_saved_session`. |
 | `POST /api/wa/disconnect` | wa:control | Disconnect (stays off after a restart until reconnected). |
@@ -195,6 +197,14 @@ Every reply carries an `X-Request-ID` header, and every JSON error body carries 
 | 422 | Invalid input: a phone without a country code (the sentence is in `error`), `group_has_no_contacts`, `schedule_invalid`, `schedule_in_past`, `delay_too_short`, `phone_not_allowed` (a key may not start pairing), `sync_rejected`, `number_out_of_range` (a number too large for the database, such as an id of 99999999999999999999), or a missing or too-long field (FastAPI's format). |
 | 429 | `daily_cap` (section 4); more than 5 send requests a minute (wait and retry); or ten wrong keys within 10 minutes from one address locks that address out of key requests for 15 minutes (`too_many_failed_keys`; the `Retry-After` header says how long), even for a correct key. The send limit answer (`rate_limited`) gives `retry_after` in seconds. Your website login is not affected. |
 | 503 | Temporary, nothing was saved, try again: `database_busy` (the database was locked for more than 5 seconds) or `storage_unavailable` (the server's disk is full or read-only). Both carry `retry_after` and a `Retry-After` header. `auth_not_configured` means the server has no valid app secret; `GET /api/ready` also answers 503 when the app cannot work. |
+
+## Privacy and retention
+
+- **Keeping history.** Nothing is deleted unless the owner sets `WATIFY_RETENTION_DAYS` (default `0`, keep everything). With a number, finished jobs (with their recipients) and audit rows older than that are deleted at start-up and then daily at 03:15 server time. Waiting, running and awaiting-approval jobs, groups, contacts and the do-not-message list are never purged.
+- **Export and erase** are in the endpoint table above and in `backend/scripts/privacy.py` (`export`, `erase`, `purge`). After an erase or a purge the freed pages are zeroed and the write-ahead log is truncated, so the deleted text is not left in the database file.
+- **Audit trail.** A phone number in a request path (for example `DELETE /api/optout/...`) is stored shortened (`91XXXXXX1234`).
+- **WhatsApp session.** Set `WATIFY_SESSION_ENCRYPTION_KEY` (install.sh does) to store the linked-device session encrypted inside `app.db`. Without it the session is a plain file, `whatsapp.db`, and the log says so at start-up.
+- **Backups** (`backend/scripts/backup.py`) leave out that plaintext file by default and can be encrypted with `--encrypt` and `WATIFY_BACKUP_PASSPHRASE`.
 
 ## 6. Connection problems and reconnecting
 

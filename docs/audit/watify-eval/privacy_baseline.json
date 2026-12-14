@@ -1,0 +1,135 @@
+[
+ {
+  "id": "A-01",
+  "tier": "M",
+  "desc": "the API audit trail never stores a full phone number (paths are redacted before they are saved)",
+  "result": "FAIL",
+  "actual": "(5, ['/api/optout/+919812340001', '/api/optout/+919812340002'])"
+ },
+ {
+  "id": "L-01",
+  "tier": "M",
+  "desc": "logs and server output contain no full phone number, contact name or message text after sends, opt-outs and key calls",
+  "result": "PASS",
+  "actual": "[]"
+ },
+ {
+  "id": "L-02",
+  "tier": "M",
+  "desc": "when the database rejects a statement, the log carries the error but not the data it was given (names, numbers)",
+  "result": "FAIL",
+  "actual": "name in log"
+ },
+ {
+  "id": "R-01",
+  "tier": "M",
+  "desc": "job detail, job list and the audit list show only redacted phone numbers",
+  "result": "PASS",
+  "actual": ""
+ },
+ {
+  "id": "E-01",
+  "tier": "M",
+  "desc": "the owner can export everything (groups, contacts, jobs with recipients, opt-outs, keys without secrets) as one JSON file, from the website session only",
+  "result": "FAIL",
+  "actual": "(404, [])"
+ },
+ {
+  "id": "E-02",
+  "tier": "M",
+  "desc": "erasing a person removes their number and name from contacts and from every job's recipient history, and nothing of them is left in the export or in the database file (counts stay correct)",
+  "result": "FAIL",
+  "actual": "(404, True, True, True)"
+ },
+ {
+  "id": "E-03",
+  "tier": "S",
+  "desc": "erase is website-only (a key gets 403) and refuses without explicit confirmation",
+  "result": "FAIL",
+  "actual": "(404, 404)"
+ },
+ {
+  "id": "T-01",
+  "tier": "M",
+  "desc": "with WATIFY_RETENTION_DAYS=90, old finished jobs (with their recipients) and old audit rows are purged at start-up; recent jobs, waiting jobs, recent audit rows and the do-not-message list are kept",
+  "result": "FAIL",
+  "actual": "(True, 1, True, True, 30, 1)"
+ },
+ {
+  "id": "T-02",
+  "tier": "S",
+  "desc": "purged data is gone from the database file itself, not just hidden (no trace of the purged message or number)",
+  "result": "FAIL",
+  "actual": "(True, True)"
+ },
+ {
+  "id": "T-03",
+  "tier": "S",
+  "desc": "retention is off by default (nothing is deleted unless the owner sets WATIFY_RETENTION_DAYS)",
+  "result": "FAIL",
+  "actual": ""
+ },
+ {
+  "id": "B-01",
+  "tier": "M",
+  "desc": "a standard backup leaves out the old plaintext WhatsApp session file (its device keys would let anyone impersonate the linked phone)",
+  "result": "FAIL",
+  "actual": "(0, ['app.db', 'manifest.json', 'whatsapp.db'])"
+ },
+ {
+  "id": "B-02",
+  "tier": "S",
+  "desc": "backups can be encrypted with a passphrase (WATIFY_BACKUP_PASSPHRASE, --encrypt): no readable names or numbers on disk, restore works with the passphrase and refuses a wrong one",
+  "result": "FAIL",
+  "actual": "(2, 1, False, 1)"
+ },
+ {
+  "id": "B-03",
+  "tier": "S",
+  "desc": "backup folders and files are created owner-only (0700 / 0600)",
+  "result": "PASS",
+  "actual": ""
+ },
+ {
+  "id": "S-01",
+  "tier": "M",
+  "desc": "with a session key the linked-device session is stored only as ciphertext (no plaintext in the database file), reads back with the key and not with another",
+  "result": "PASS",
+  "actual": "True True True"
+ },
+ {
+  "id": "S-02",
+  "tier": "S",
+  "desc": "a malformed WATIFY_SESSION_ENCRYPTION_KEY stops start-up with a message naming the setting (instead of failing later at the first WhatsApp connect)",
+  "result": "FAIL",
+  "actual": "None"
+ },
+ {
+  "id": "S-03",
+  "tier": "M",
+  "desc": "starting without a session key says plainly in the log (WARNING) that the WhatsApp session is kept as a plaintext file and how to turn encryption on",
+  "result": "FAIL",
+  "actual": ""
+ },
+ {
+  "id": "F-01",
+  "tier": "M",
+  "desc": "on Linux the database and log files are made owner-only (0600) at start-up and the log's rotated files too (checked in code; this machine cannot show POSIX modes)",
+  "result": "FAIL",
+  "actual": ""
+ },
+ {
+  "id": "F-02",
+  "tier": "S",
+  "desc": "install.sh makes backend/.env, the backup folder and the alert/backup secrets files owner-only",
+  "result": "FAIL",
+  "actual": ""
+ },
+ {
+  "id": "W-01",
+  "tier": "M",
+  "desc": "the website keeps nothing personal in the browser: only the theme and a connect-page flag in local/session storage, no service worker, no persistent response cache",
+  "result": "PASS",
+  "actual": "([\"'watify.theme'\", 'AUTO_FLAG', 'watify.theme'], [])"
+ }
+]

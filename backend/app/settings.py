@@ -39,6 +39,11 @@ class Settings(BaseSettings):
     max_delay_s: int = 30
     group_max_contacts: int = 20
 
+    # Delete finished jobs (with their recipients) and audit rows older than this many
+    # days, at start-up and then daily. 0 keeps everything (the default): history is
+    # the owner's record, so nothing is deleted unless they choose to.
+    retention_days: int = 0
+
     log_level: str = "INFO"
     log_file: str = str(_BACKEND_DIR.parent / "docs" / ".support" / "logs" / "backend.log")
 

@@ -1,3 +1,4 @@
+import os
 from collections.abc import Generator
 from pathlib import Path
 
@@ -17,6 +18,9 @@ engine = create_engine(
     DATABASE_URL,
     echo=False,
     connect_args={"check_same_thread": False},
+    # An error message must not carry the data of the statement (names, numbers,
+    # message text) into the log.
+    hide_parameters=True,
 )
 
 
@@ -27,7 +31,23 @@ def _sqlite_pragmas(dbapi_connection, _record) -> None:
     cur = dbapi_connection.cursor()
     cur.execute("PRAGMA journal_mode=WAL")
     cur.execute("PRAGMA busy_timeout=5000")
+    # Deleted rows are overwritten with zeros, so erased or purged text does not
+    # linger in free pages of the file.
+    cur.execute("PRAGMA secure_delete=ON")
     cur.close()
+
+
+def private_files() -> None:
+    """Owner-only (0600) database files. SQLite gives the -wal and -shm files the
+    mode of the main file. A no-op where file modes do not exist (Windows)."""
+    if os.name != "posix":
+        return
+    base = settings.app_db
+    for ext in ("", "-wal", "-shm"):
+        try:
+            os.chmod(base + ext, 0o600)
+        except OSError:
+            pass
 
 
 def init_db() -> None:
@@ -35,6 +55,7 @@ def init_db() -> None:
 
     _retire_old_api_key_table()
     SQLModel.metadata.create_all(engine)
+    private_files()
     _add_missing_columns()
     _add_unique_indexes()
     _backfill_history()

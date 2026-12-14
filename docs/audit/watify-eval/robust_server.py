@@ -6,6 +6,7 @@ Flags are files in FLAGDIR (create/delete while running):
   snapshot_err WaSingleton.snapshot() raises
   caps_err     caps.room_for_one_more raises
   disk_full    every INSERT/UPDATE/DELETE fails like a full disk
+  param_boom   INSERT INTO contact fails with an IntegrityError that carries its parameters
 With REAL=1 the WhatsApp layer is NOT faked (used only for the corrupt-session start check; never connects).
 Every accepted send is appended to SENTLOG as [phone, text]. Never talks to WhatsApp."""
 import json, os, sqlite3, sys, time, uuid
@@ -68,6 +69,19 @@ caps.room_for_one_more = _caps
 def _disk(conn, cursor, statement, parameters, context, executemany):
     if os.path.exists(flag("disk_full")) and statement.lstrip().split(" ", 1)[0].upper() in ("INSERT", "UPDATE", "DELETE"):
         raise OperationalError(statement, parameters, sqlite3.OperationalError("database or disk is full"))
+
+
+_real_do_execute = engine.dialect.do_execute
+
+
+def _do_execute(cursor, statement, parameters, context=None):
+    # raised where the real driver would raise, so SQLAlchemy wraps it like a genuine database error
+    if os.path.exists(flag("param_boom")) and statement.lstrip().upper().startswith("INSERT INTO CONTACT"):
+        raise sqlite3.IntegrityError("UNIQUE constraint failed: contact.phone_e164")
+    return _real_do_execute(cursor, statement, parameters, context)
+
+
+engine.dialect.do_execute = _do_execute
 
 
 from app.main import app  # noqa: E402

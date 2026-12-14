@@ -21,6 +21,16 @@ def problems() -> list[str]:
         out.append(f"WATIFY_JWT_ACCESS_MINUTES={settings.jwt_access_minutes} must be at least 1")
     if settings.jwt_refresh_days < 1:
         out.append(f"WATIFY_JWT_REFRESH_DAYS={settings.jwt_refresh_days} must be at least 1")
+    key = settings.session_encryption_key
+    if key:
+        from cryptography.fernet import Fernet
+
+        try:
+            Fernet(key.encode())
+        except Exception:  # noqa: BLE001
+            out.append("WATIFY_SESSION_ENCRYPTION_KEY is not a valid key (generate one: python -c \"from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())\")")
+    if settings.retention_days < 0:
+        out.append(f"WATIFY_RETENTION_DAYS={settings.retention_days} must be 0 (keep everything) or a number of days")
     origin = settings.cors_origin
     if not (origin.startswith("http://") or origin.startswith("https://")) or origin.endswith("/"):
         out.append(f"WATIFY_CORS_ORIGIN={origin!r} must look like https://example.com (scheme, no trailing slash)")

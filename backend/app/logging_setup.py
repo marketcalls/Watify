@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import logging
 import logging.handlers
+import os
 import re
 from pathlib import Path
 
@@ -67,6 +68,19 @@ class PhoneRedactionFilter(logging.Filter):
         return True
 
 
+class _PrivateRotatingFileHandler(logging.handlers.RotatingFileHandler):
+    """Log files, including each rotated-in new one, are owner-only (0600) on Linux."""
+
+    def _open(self):
+        stream = super()._open()
+        if os.name == "posix":
+            try:
+                os.chmod(self.baseFilename, 0o600)
+            except OSError:
+                pass
+        return stream
+
+
 def configure() -> None:
     log_path = Path(settings.log_file)
     log_path.parent.mkdir(parents=True, exist_ok=True)
@@ -84,7 +98,7 @@ def configure() -> None:
         datefmt="%Y-%m-%dT%H:%M:%S%z",
     )
 
-    file_handler = logging.handlers.RotatingFileHandler(
+    file_handler = _PrivateRotatingFileHandler(
         log_path,
         maxBytes=10_000_000,
         backupCount=5,

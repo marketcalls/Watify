@@ -6,6 +6,8 @@ one indexed read and a stolen database holds nothing usable.
 
 from __future__ import annotations
 
+import re
+from urllib.parse import unquote
 import hashlib
 import logging
 import secrets
@@ -115,6 +117,16 @@ def lookup(presented: str) -> tuple[Principal | None, str, ApiKey | None]:
         return Principal(row.id, row.name, parse_scopes(row.scopes), exp), "ok", row
 
 
+_LONG_DIGITS = re.compile(r"\d{8,15}")
+
+
+def redact_path(path: str) -> str:
+    """A request path can carry a phone number (DELETE /api/optout/+91...). The audit
+    trail keeps the shape of the request, not the number."""
+    decoded = unquote(path)
+    return _LONG_DIGITS.sub(lambda m: m.group(0)[:2] + "X" * (len(m.group(0)) - 6) + m.group(0)[-4:] if len(m.group(0)) > 6 else "X", decoded)
+
+
 def record_audit(
     key_id: int | None,
     key_name: str,
@@ -133,7 +145,7 @@ def record_audit(
                     key_id=key_id,
                     key_name=key_name[:80],
                     method=method,
-                    path=path[:300],
+                    path=redact_path(path)[:300],
                     scope=scope,
                     status=status,
                     ip=ip[:64],

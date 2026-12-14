@@ -28,9 +28,10 @@ from app.identity import fingerprint as app_fingerprint
 from app.identity import is_configured as identity_configured
 from app.limiter import limiter, rate_limit_handler
 from app.logging_setup import configure as configure_logging
-from app.routers import auth, groups, jobs, keys, whatsapp, optout
+from app.routers import auth, groups, jobs, keys, whatsapp, optout, privacy as privacy_routes
 from app.scheduler import shutdown as scheduler_shutdown
 from app.scheduler import resume as scheduler_resume
+from app.scheduler import get_scheduler
 from app.scheduler import start as scheduler_start
 from app import settings as settings_module
 from app.settings import settings
@@ -60,6 +61,12 @@ async def lifespan(app: FastAPI):
             "return 503 auth_not_configured. Run install/install.sh or generate "
             "manually: `openssl rand -hex 32`."
         )
+    if not settings.session_encryption_key:
+        log.warning(
+            "WATIFY_SESSION_ENCRYPTION_KEY is not set: the linked WhatsApp session is kept as a plain file "
+            "(whatsapp.db) that lets anyone who can read it act as your phone. Set the key to store it encrypted "
+            "(see docs/API.md or install.sh); an existing session is migrated on the next connect."
+        )
     init_db()
     # Repair job bookkeeping left by a crash or outage before anything fires.
     scheduler_start(paused=True)
@@ -68,6 +75,7 @@ async def lifespan(app: FastAPI):
     except Exception:  # noqa: BLE001 - never block startup on repair
         log.exception("startup job reconciliation failed")
     scheduler_resume()
+    _schedule_retention()
     if settings.api_key:
         log.warning("WATIFY_API_KEY is retired and ignored: create keys on the website's API page")
     # Restore the linked WhatsApp session without a click (in the background,
@@ -78,6 +86,24 @@ async def lifespan(app: FastAPI):
     finally:
         scheduler_shutdown()
         log.info("watify stopped")
+
+
+def _schedule_retention() -> None:
+    """Run the retention purge now and then once a day (only when the owner set a retention)."""
+    if settings.retention_days <= 0:
+        return
+    from apscheduler.triggers.cron import CronTrigger
+
+    from app import privacy
+
+    try:
+        privacy.purge(settings.retention_days)
+    except Exception:  # noqa: BLE001
+        log.exception("retention purge failed")
+    get_scheduler().add_job(
+        privacy.purge, trigger=CronTrigger(hour=3, minute=15), args=[settings.retention_days],
+        id="retention_purge", replace_existing=True, misfire_grace_time=3600,
+    )
 
 
 _DESCRIPTION = """Manage contact groups and (soon) send WhatsApp messages from code.
@@ -257,6 +283,7 @@ app.include_router(keys.whoami_router)
 app.include_router(groups.router)
 app.include_router(whatsapp.router)
 app.include_router(jobs.router)
+app.include_router(privacy_routes.router)
 
 
 def _wa_health() -> str:

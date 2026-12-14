@@ -257,6 +257,7 @@ EOF
 if [ -n "$OWNER_PHONE" ]; then
     echo "WATIFY_OWNER_PHONE=$OWNER_PHONE" >> "$OLD_ENV"
 fi
+chmod 600 "$OLD_ENV"  # holds the app secret and the session key
 ok "backend/.env written (re-install preserved $([ -n "$OWNER_PHONE" ] && echo "owner_phone + ")secrets when present)"
 
 # Frontend .env.production
@@ -293,7 +294,8 @@ chown -R "$SVC_USER:$SVC_GROUP" "$APP_ROOT" "$LOG_DIR" "$BACKUP_DIR" "$RUN_DIR"
 chmod 600 "$APP_ROOT/backend/.env"
 [ -f "$APP_ROOT/backend/app.db" ] && chmod 600 "$APP_ROOT/backend/app.db"
 [ -f "$APP_ROOT/backend/whatsapp.db" ] && chmod 600 "$APP_ROOT/backend/whatsapp.db"
-chmod 770 "$LOG_DIR" "$BACKUP_DIR" "$RUN_DIR"
+chmod 770 "$LOG_DIR" "$RUN_DIR"
+chmod 700 "$BACKUP_DIR"  # backups hold phone numbers and message text
 ok "ownership and permissions set"
 
 cat > /etc/logrotate.d/watify <<EOF
@@ -315,6 +317,12 @@ ok "logrotate installed (100M, keep 3)"
 # They do NOT contain WATIFY_APP_SECRET: copy backend/.env somewhere safe too.
 # To get alerts, put WATIFY_ALERT_WEBHOOK=<Slack or Discord incoming-webhook URL>
 # in /etc/default/watify-alert (created with a comment only, never overwritten).
+# Backups can be encrypted: put WATIFY_BACKUP_PASSPHRASE=<long passphrase> in /etc/default/watify-backup
+# (keep a copy elsewhere: a lost passphrase means unreadable backups). Created with a comment only.
+if [ ! -f /etc/default/watify-backup ]; then
+    printf '# WATIFY_BACKUP_PASSPHRASE=choose-a-long-passphrase\n' > /etc/default/watify-backup
+    chmod 600 /etc/default/watify-backup
+fi
 if [ ! -f /etc/default/watify-alert ]; then
     printf '# WATIFY_ALERT_WEBHOOK=https://hooks.slack.com/services/...\n' > /etc/default/watify-alert
     chmod 600 /etc/default/watify-alert
@@ -323,7 +331,7 @@ cat > /etc/cron.d/watify-ops <<CRON
 PATH=/usr/local/bin:/usr/bin:/bin
 UV_CACHE_DIR=$APP_ROOT/.cache/uv
 UV_PYTHON_INSTALL_DIR=$UV_PYTHON_DIR
-30 2 * * * $SVC_USER cd $APP_ROOT/backend && uv run python scripts/backup.py backup --dest $BACKUP_DIR --keep 14 >> $LOG_DIR/backup.log 2>&1
+30 2 * * * root . /etc/default/watify-backup; cd $APP_ROOT/backend && export WATIFY_BACKUP_PASSPHRASE; ENC=""; [ -n "\$WATIFY_BACKUP_PASSPHRASE" ] && ENC=--encrypt; runuser -u $SVC_USER -- env WATIFY_BACKUP_PASSPHRASE="\$WATIFY_BACKUP_PASSPHRASE" uv run python scripts/backup.py backup --dest $BACKUP_DIR --keep 14 \$ENC >> $LOG_DIR/backup.log 2>&1
 */5 * * * * root . /etc/default/watify-alert; cd $APP_ROOT/backend && python3 scripts/healthcheck.py --url https://$DOMAIN >> $LOG_DIR/healthcheck.log 2>&1
 CRON
 chmod 644 /etc/cron.d/watify-ops
