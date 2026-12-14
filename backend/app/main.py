@@ -160,26 +160,15 @@ app.openapi = _custom_openapi
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, rate_limit_handler)
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=[settings.cors_origin],
-    allow_credentials=True,
-    # Only what the website itself sends. API keys are for scripts, which
-    # are not subject to CORS, so no key header is listed here.
-    allow_methods=["GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"],
-    allow_headers=["Content-Type", "X-Requested-With"],
-)
-
-# TKT-0025: AuthMiddleware registered AFTER CORS so it sits OUTERMOST
-# in Starlette's middleware stack (FastAPI applies middleware in
-# reverse order of add_middleware). Auth gate runs first on every
-# request; slowapi decorators wrap the handler itself, so rate limits
+# TKT-0025: AuthMiddleware sits outside the route handlers in Starlette's
+# middleware stack (FastAPI applies middleware in reverse order of
+# add_middleware). The auth gate runs before every route; slowapi decorators wrap the handler itself, so rate limits
 # stay INSIDE the gate -- a 429 can never disclose token validity.
 app.add_middleware(AuthMiddleware)
 
 # TKT-0032: CSRFMiddleware registered AFTER AuthMiddleware so it sits
 # OUTERMOST. On a state-changing /api/* request the order is:
-# CSRF -> Auth -> CORS -> handler. A forged unauthenticated POST is
+# CSRF -> Auth -> handler. A forged unauthenticated POST is
 # rejected 403 csrf_required before it ever reaches the auth check,
 # which is fine -- both gates would reject the request anyway, and
 # this layering keeps the CSRF concern self-contained.
@@ -192,6 +181,19 @@ app.add_middleware(SecurityHeadersMiddleware)
 # Outermost of all: gives every request an id before any layer can answer, and
 # stamps it on whatever reply comes back (see request_id.py).
 app.add_middleware(RequestIdMiddleware)
+
+# CORS is registered after everything else, so it is the outermost layer: the 401 and 403 that the
+# auth and CSRF gates send also carry the CORS headers. Without them the browser hides those
+# answers from the website (it sees a network failure) and a signed-out visit looks like a dead server.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[settings.cors_origin],
+    allow_credentials=True,
+    # Only what the website itself sends. API keys are for scripts, which
+    # are not subject to CORS, so no key header is listed here.
+    allow_methods=["GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"],
+    allow_headers=["Content-Type", "X-Requested-With"],
+)
 
 
 @app.exception_handler(StarletteHTTPException)
