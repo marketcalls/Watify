@@ -1,0 +1,254 @@
+[
+ {
+  "id": "I-01",
+  "tier": "M",
+  "desc": "SQL injection text in group names is stored as plain text and the tables survive",
+  "result": "PASS",
+  "actual": "[201, 201, 201]"
+ },
+ {
+  "id": "I-02",
+  "tier": "M",
+  "desc": "injection and NUL bytes in contact names and phone numbers never crash the server and leave other rows intact",
+  "result": "PASS",
+  "actual": "([], 200)"
+ },
+ {
+  "id": "I-03",
+  "tier": "M",
+  "desc": "a message full of SQL, emoji and bidi characters is accepted and returned exactly as typed",
+  "result": "PASS",
+  "actual": "(201, 200)"
+ },
+ {
+  "id": "I-04",
+  "tier": "M",
+  "desc": "hostile query parameters (SQL, huge, negative, non-numeric) get a 200 or a clean 4xx, never a crash",
+  "result": "FAIL",
+  "actual": "[('before=99999999999999999999', 500)]"
+ },
+ {
+  "id": "I-05",
+  "tier": "M",
+  "desc": "ids bigger than the database can hold, negative or non-numeric give 404/422, never a crash",
+  "result": "FAIL",
+  "actual": "[('GET', 'pi/groups/99999999999999999999', 500), ('DELETE', 'pi/groups/99999999999999999999', 500), ('GET', '/api/jobs/99999999999999999999', 500), ('DELETE', '/api/jobs/99999999999999999999', 500)]"
+ },
+ {
+  "id": "I-06",
+  "tier": "M",
+  "desc": "hostile key names and Idempotency-Key values (SQL, 5k long, NUL, header injection) are refused cleanly",
+  "result": "PASS",
+  "actual": "(201, [])"
+ },
+ {
+  "id": "I-07",
+  "tier": "M",
+  "desc": "script and HTML in names comes back as inert JSON text (application/json, nosniff), unchanged",
+  "result": "PASS",
+  "actual": "application/json"
+ },
+ {
+  "id": "I-08",
+  "tier": "S",
+  "desc": "the frontend renders data as text: the only raw HTML is the fixed theme script",
+  "result": "PASS",
+  "actual": "[('layout.tsx', 'dangerouslySetInnerHTML')]"
+ },
+ {
+  "id": "I-09",
+  "tier": "M",
+  "desc": "a 1 MB message and a 6 MB body are refused with a 4xx quickly (no crash, no hang)",
+  "result": "PASS",
+  "actual": "(422, 422, 0.0, 0.1)"
+ },
+ {
+  "id": "I-10",
+  "tier": "M",
+  "desc": "deeply nested JSON is refused cleanly (4xx), not a crash",
+  "result": "PASS",
+  "actual": "(400, 400)"
+ },
+ {
+  "id": "I-11",
+  "tier": "M",
+  "desc": "10,000 contacts in one bulk request are refused (4xx), not processed or crashed",
+  "result": "PASS",
+  "actual": "(422, 0.1)"
+ },
+ {
+  "id": "I-12",
+  "tier": "S",
+  "desc": "a 100 KB query string, header and path are handled without a crash or a slow reply (size limits belong to nginx)",
+  "result": "PASS",
+  "actual": "(200, 200, 404)"
+ },
+ {
+  "id": "I-13",
+  "tier": "M",
+  "desc": "wrong types, negative, fractional and astronomically large numbers are refused with 4xx",
+  "result": "FAIL",
+  "actual": "[(\"{'group_id': 1000000000000000000000000000000, 'mes\", 500)]"
+ },
+ {
+  "id": "I-14",
+  "tier": "S",
+  "desc": "path traversal attempts reach no file (4xx, nothing from disk)",
+  "result": "PASS",
+  "actual": "[]"
+ },
+ {
+  "id": "I-15",
+  "tier": "S",
+  "desc": "unicode (emoji sequences, Arabic, CJK) round-trips exactly and the 80-character limit holds",
+  "result": "PASS",
+  "actual": "(201, 422)"
+ },
+ {
+  "id": "A-01",
+  "tier": "M",
+  "desc": "an expired token, one signed with another secret, and one with no session binding are all refused",
+  "result": "PASS",
+  "actual": "(200, 401, 401, 401)"
+ },
+ {
+  "id": "A-02",
+  "tier": "M",
+  "desc": "a token whose payload was edited, and an alg=none token, are refused",
+  "result": "PASS",
+  "actual": "(401, 401)"
+ },
+ {
+  "id": "A-03",
+  "tier": "M",
+  "desc": "a refresh token presented as the session cookie is refused, and an access token as a refresh token",
+  "result": "PASS",
+  "actual": "(401,)"
+ },
+ {
+  "id": "A-04",
+  "tier": "M",
+  "desc": "logout without a session is refused (nobody can sign the owner out)",
+  "result": "PASS",
+  "actual": "401"
+ },
+ {
+  "id": "A-05",
+  "tier": "M",
+  "desc": "after logout the old session cookie and the old refresh cookie are rejected at once",
+  "result": "PASS",
+  "actual": "(401,)"
+ },
+ {
+  "id": "A-06",
+  "tier": "S",
+  "desc": "a wrong current password cannot change the password and does not log anyone out",
+  "result": "PASS",
+  "actual": "(401, 200)"
+ },
+ {
+  "id": "A-07",
+  "tier": "M",
+  "desc": "after a password change every other session and refresh token stops working, the current one stays signed in",
+  "result": "PASS",
+  "actual": "(200, 401)"
+ },
+ {
+  "id": "A-08",
+  "tier": "M",
+  "desc": "the old password no longer logs in, the new one does",
+  "result": "PASS",
+  "actual": "(401, 200)"
+ },
+ {
+  "id": "A-09",
+  "tier": "M",
+  "desc": "rotating a key kills the old secret at once and deleting it kills the new one at once",
+  "result": "PASS",
+  "actual": "(200, 401, 200, 401)"
+ },
+ {
+  "id": "A-10",
+  "tier": "S",
+  "desc": "an API key cannot change the password or reach /api/auth",
+  "result": "PASS",
+  "actual": "401"
+ },
+ {
+  "id": "A-11",
+  "tier": "M",
+  "desc": "registration stays closed once the owner exists (409)",
+  "result": "PASS",
+  "actual": "409"
+ },
+ {
+  "id": "A-12",
+  "tier": "S",
+  "desc": "five wrong passwords lock the address out; even the right password is then refused (429 with Retry-After)",
+  "result": "PASS",
+  "actual": "([401, 401, 401, 401, 429], 429)"
+ },
+ {
+  "id": "A-13",
+  "tier": "M",
+  "desc": "with no WATIFY_APP_SECRET the app refuses to sign anyone in and serves no data",
+  "result": "PASS",
+  "actual": "(503, 503)"
+ },
+ {
+  "id": "A-14",
+  "tier": "M",
+  "desc": "a weak secret (6 characters) is refused like a missing one, not used to sign sessions",
+  "result": "FAIL",
+  "actual": "(201, 200)"
+ },
+ {
+  "id": "A-15",
+  "tier": "M",
+  "desc": "key listings never contain a secret or hash; the secret is only in the creation reply",
+  "result": "PASS",
+  "actual": ""
+ },
+ {
+  "id": "S-01",
+  "tier": "M",
+  "desc": "the database holds only hashes: no plaintext password and no key secret anywhere in the file",
+  "result": "PASS",
+  "actual": ""
+ },
+ {
+  "id": "S-02",
+  "tier": "M",
+  "desc": "logs (app log and server output) contain no password, JWT, session cookie, app secret or API key",
+  "result": "PASS",
+  "actual": "[]"
+ },
+ {
+  "id": "S-03",
+  "tier": "M",
+  "desc": "logs contain no message text and no full phone number (redacted form only)",
+  "result": "PASS",
+  "actual": "[]"
+ },
+ {
+  "id": "S-04",
+  "tier": "M",
+  "desc": "no response body contains a stack trace, a file path or any secret",
+  "result": "PASS",
+  "actual": "[]"
+ },
+ {
+  "id": "S-05",
+  "tier": "S",
+  "desc": "validation errors do not echo back what was submitted (passwords, tokens)",
+  "result": "PASS",
+  "actual": "[]"
+ },
+ {
+  "id": "S-06",
+  "tier": "S",
+  "desc": "a key put in the URL by mistake is not written to the access log",
+  "result": "FAIL",
+  "actual": ""
+ }
+]

@@ -39,4 +39,4 @@ W.WaSingleton.send_to = classmethod(_fake)
 W.WaSingleton.snapshot = classmethod(lambda cls: _Snap)
 from app.main import app  # noqa: E402
 
-uvicorn.run(app, host="127.0.0.1", port=port, log_level="warning")
+uvicorn.run(app, host="127.0.0.1", port=port, log_level=os.environ.get("EVAL_LOG_LEVEL", "warning"))

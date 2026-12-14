@@ -5,6 +5,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from sqlalchemy.exc import StatementError
 from slowapi.errors import RateLimitExceeded
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
@@ -26,6 +27,7 @@ from app.routers import auth, groups, jobs, keys, whatsapp, optout
 from app.scheduler import shutdown as scheduler_shutdown
 from app.scheduler import resume as scheduler_resume
 from app.scheduler import start as scheduler_start
+from app import settings as settings_module
 from app.settings import settings
 
 log = logging.getLogger("app.main")
@@ -39,6 +41,14 @@ async def lifespan(app: FastAPI):
     # immediately sees whether auth endpoints will refuse to operate.
     if identity_configured():
         log.info("watify identity: app_secret configured (fingerprint=%s)", app_fingerprint())
+    elif settings_module.SECRET_REJECTED_LENGTH is not None:
+        log.error(
+            "watify identity: WATIFY_APP_SECRET is only %d characters; at least %d are "
+            "required, so it was ignored and auth endpoints will return 503 auth_not_configured. "
+            "Generate one with `openssl rand -hex 32`.",
+            settings_module.SECRET_REJECTED_LENGTH,
+            settings_module.MIN_SECRET_LENGTH,
+        )
     else:
         log.warning(
             "watify identity: WATIFY_APP_SECRET is empty -- auth endpoints will "
@@ -177,6 +187,26 @@ async def http_exception_handler(
         content=body,
         headers=getattr(exc, "headers", None),
     )
+
+
+def _too_big(request: Request) -> JSONResponse:
+    return JSONResponse(
+        status_code=422,
+        content={"error": "number_out_of_range", "detail": "a number in the request is too large"},
+    )
+
+
+@app.exception_handler(OverflowError)
+async def overflow_handler(request: Request, exc: OverflowError) -> JSONResponse:
+    # SQLite integers are 64-bit: an id like 99999999999999999999 is not a server error.
+    return _too_big(request)
+
+
+@app.exception_handler(StatementError)
+async def statement_error_handler(request: Request, exc: StatementError) -> JSONResponse:
+    if isinstance(exc.orig, OverflowError):
+        return _too_big(request)
+    return await unhandled_exception_handler(request, exc)
 
 
 @app.exception_handler(Exception)

@@ -35,6 +35,24 @@ def _redact_phone_str(s: str) -> str:
     return _PHONE_RE.sub(_sub, s)
 
 
+_SECRET_PARAM = re.compile(r"(?i)\b(api[_-]?key|key|token|secret|password)=[^&\s\"']+")
+
+
+class AccessLogRedactionFilter(logging.Filter):
+    """uvicorn's access log prints the full URL. A key or token sent in the
+    query string by mistake must not end up on disk."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        try:
+            if isinstance(record.args, tuple):
+                record.args = tuple(
+                    _SECRET_PARAM.sub(r"\1=REDACTED", a) if isinstance(a, str) else a for a in record.args
+                )
+        except Exception:  # noqa: BLE001
+            pass
+        return True
+
+
 class PhoneRedactionFilter(logging.Filter):
     def filter(self, record: logging.LogRecord) -> bool:
         try:
@@ -81,5 +99,12 @@ def configure() -> None:
     root.addHandler(stream_handler)
 
     # Tame uvicorn's noisy access logger but keep errors.
-    logging.getLogger("uvicorn.access").setLevel("INFO")
+    access = logging.getLogger("uvicorn.access")
+    access.setLevel("INFO")
+    for f in list(access.filters):
+        if isinstance(f, (AccessLogRedactionFilter, PhoneRedactionFilter)):
+            access.removeFilter(f)
+    # The access log is uvicorn's own handler, so the root filters do not reach it.
+    access.addFilter(AccessLogRedactionFilter())
+    access.addFilter(PhoneRedactionFilter())
     logging.getLogger("apscheduler").setLevel("INFO")

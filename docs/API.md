@@ -189,7 +189,7 @@ The `detail` of a `401` says why: `api key invalid`, `api key revoked` or `api k
 | 403 | The key lacks the scope (`insufficient_scope`), the action is for the website only (`session_only`), or it is another key's job (`not_your_job`). |
 | 404 | `group_not_found`, `contact_not_found`, `job_not_found`. |
 | 409 | `group_full`, `group_name_taken`, `duplicate_contact`, `group_has_active_jobs`, `no_saved_session`, `idempotency_conflict`, `not_awaiting_approval`, `job_not_finished`, `nothing_to_resend`. |
-| 422 | Invalid input: a phone without a country code (the sentence is in `error`), `group_has_no_contacts`, `schedule_invalid`, `schedule_in_past`, `delay_too_short`, `phone_not_allowed` (a key may not start pairing), `sync_rejected`, or a missing or too-long field (FastAPI's format). |
+| 422 | Invalid input: a phone without a country code (the sentence is in `error`), `group_has_no_contacts`, `schedule_invalid`, `schedule_in_past`, `delay_too_short`, `phone_not_allowed` (a key may not start pairing), `sync_rejected`, `number_out_of_range` (a number too large for the database, such as an id of 99999999999999999999), or a missing or too-long field (FastAPI's format). |
 | 429 | `daily_cap` (section 4); more than 5 send requests a minute (wait and retry); or ten wrong keys within 10 minutes from one address locks that address out of key requests for 15 minutes (`too_many_failed_keys`; the `Retry-After` header says how long), even for a correct key. The send limit answer (`rate_limited`) gives `retry_after` in seconds. Your website login is not affected. |
 
 ## 6. Connection problems and reconnecting

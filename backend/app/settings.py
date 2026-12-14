@@ -14,6 +14,11 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 _BACKEND_DIR = Path(__file__).resolve().parent.parent
 
 
+MIN_SECRET_LENGTH = 32
+# Set when WATIFY_APP_SECRET was given but is too short, so startup can say so.
+SECRET_REJECTED_LENGTH: int | None = None
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_file=str(_BACKEND_DIR / ".env"),
@@ -114,6 +119,19 @@ class Settings(BaseSettings):
     #                 (a warning is logged at startup).
     app_secret: str = ""
     api_key: str = ""
+
+    @field_validator("app_secret")
+    @classmethod
+    def _secret_long_enough(cls, v: str) -> str:
+        # A short secret can be guessed offline from one stolen session cookie.
+        # Treat it exactly like a missing one: auth stays closed (503) and the
+        # boot log says why. install.sh generates 64 hex characters.
+        global SECRET_REJECTED_LENGTH
+        v = (v or "").strip()
+        if v and len(v) < MIN_SECRET_LENGTH:
+            SECRET_REJECTED_LENGTH = len(v)
+            return ""
+        return v
 
     # TKT-0024: JWT lifetimes. Access is short so a stolen token expires
     # quickly; refresh is long but its signing key mixes in
