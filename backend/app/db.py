@@ -110,6 +110,19 @@ def _add_unique_indexes() -> None:
     the index cannot be built; that is logged and no row is deleted."""
     for name, ddl in (
         (
+            # History lists newest first: this lets SQLite walk the index instead of sorting every job.
+            "ix_send_job_created_id",
+            "CREATE INDEX IF NOT EXISTS ix_send_job_created_id ON send_job (created_at DESC, id DESC)",
+        ),
+        (
+            "ix_send_job_status_created",
+            "CREATE INDEX IF NOT EXISTS ix_send_job_status_created ON send_job (status, created_at DESC, id DESC)",
+        ),
+        (
+            "ix_send_job_group_created",
+            "CREATE INDEX IF NOT EXISTS ix_send_job_group_created ON send_job (group_id, created_at DESC, id DESC)",
+        ),
+        (
             "ux_contact_group_phone",
             "CREATE UNIQUE INDEX IF NOT EXISTS ux_contact_group_phone ON contact (group_id, phone_e164)",
         ),

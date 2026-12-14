@@ -6,7 +6,7 @@ import ConfirmDialog from "@/components/ConfirmDialog";
 import EmptyState from "@/components/EmptyState";
 import RequireAuth from "@/components/RequireAuth";
 import { useGroups } from "@/hooks/useGroups";
-import { useJobs } from "@/hooks/useJobs";
+import { useJobActions } from "@/hooks/useJobs";
 import { useWaState } from "@/hooks/useWaState";
 import {
   ApiError,
@@ -39,7 +39,7 @@ export default function SendPage() {
 
 function SendInner() {
   const { list: groups, isLoading: groupsLoading } = useGroups();
-  const { createSend } = useJobs();
+  const { createSend } = useJobActions();
   const { waState } = useWaState();
   const ids = { group: useId(), message: useId(), when: useId() };
   // Set synchronously so two submits in the same instant cannot both pass.

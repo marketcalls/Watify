@@ -1,0 +1,142 @@
+[
+ {
+  "id": "P-01",
+  "tier": "M",
+  "desc": "job list (History, 200 rows) at 10,000 jobs answers in under 300 ms",
+  "result": "FAIL",
+  "actual": "443 ms (2,000 jobs: 358 ms)"
+ },
+ {
+  "id": "P-02",
+  "tier": "M",
+  "desc": "job list at 2,000 jobs answers in under 300 ms (the size the owner will actually reach first)",
+  "result": "FAIL",
+  "actual": "358 ms"
+ },
+ {
+  "id": "P-03",
+  "tier": "S",
+  "desc": "the largest allowed page (limit=500) answers in under 600 ms",
+  "result": "FAIL",
+  "actual": "943 ms"
+ },
+ {
+  "id": "P-04",
+  "tier": "M",
+  "desc": "job detail with 20 recipients answers in under 200 ms",
+  "result": "PASS",
+  "actual": "23 ms"
+ },
+ {
+  "id": "P-05",
+  "tier": "M",
+  "desc": "group list with 300 groups answers in under 300 ms",
+  "result": "PASS",
+  "actual": "81 ms"
+ },
+ {
+  "id": "P-06",
+  "tier": "S",
+  "desc": "group detail (20 contacts) answers in under 200 ms",
+  "result": "PASS",
+  "actual": "21 ms"
+ },
+ {
+  "id": "P-07",
+  "tier": "S",
+  "desc": "filtered and paged job lists (status, group, before) answer in under 300 ms",
+  "result": "FAIL",
+  "actual": "420 ms"
+ },
+ {
+  "id": "P-08",
+  "tier": "S",
+  "desc": "audit log (50,000 rows) page and key list answer in under 300 ms",
+  "result": "PASS",
+  "actual": "audit 8 ms, keys 6 ms"
+ },
+ {
+  "id": "P-09",
+  "tier": "M",
+  "desc": "nothing is unbounded: oversized limits are refused (422), the default job page is under 300 KB and the group list under 200 KB",
+  "result": "PASS",
+  "actual": "(422, 422, 110550, 29293)"
+ },
+ {
+  "id": "P-10",
+  "tier": "M",
+  "desc": "start-up with 10,000 jobs of history is ready in under 10 s",
+  "result": "PASS",
+  "actual": "2.8 s (2,000 jobs: 2.8 s)"
+ },
+ {
+  "id": "P-11",
+  "tier": "S",
+  "desc": "login answers in under 500 ms",
+  "result": "PASS",
+  "actual": "116 ms"
+ },
+ {
+  "id": "P-12",
+  "tier": "M",
+  "desc": "no query-per-row: the job list needs at most 10 SQL statements and job detail at most 12",
+  "result": "FAIL",
+  "actual": "(1249, 12)"
+ },
+ {
+  "id": "P-13",
+  "tier": "S",
+  "desc": "hot queries use indexes: no full table scan or temporary sort on jobs, attempts or audit",
+  "result": "FAIL",
+  "actual": "[('/api/jobs', 'temp b-tree sort'), ('/api/jobs?group_id=1', 'temp b-tree sort'), ('/api/jobs?status=failed', 'temp b-tree sort')]"
+ },
+ {
+  "id": "P-14",
+  "tier": "S",
+  "desc": "20 simultaneous History loads all succeed within 5 s, and /api/ready stays under 500 ms meanwhile",
+  "result": "FAIL",
+  "actual": "(10.8, 4745)"
+ },
+ {
+  "id": "P-15",
+  "tier": "S",
+  "desc": "server memory after the load stays under 400 MB",
+  "result": "PASS",
+  "actual": "5 MB"
+ },
+ {
+  "id": "P-16",
+  "tier": "S",
+  "desc": "the write-ahead log stays under 64 MB (database file is 21 MB)",
+  "result": "PASS",
+  "actual": "0.1 MB"
+ },
+ {
+  "id": "P-17",
+  "tier": "S",
+  "desc": "/api/health answers in under 50 ms (the website polls it every 3 s)",
+  "result": "PASS",
+  "actual": "21 ms"
+ },
+ {
+  "id": "F-01",
+  "tier": "S",
+  "desc": "all JavaScript the website can load is under 900 KB gzipped, and no single chunk over 250 KB",
+  "result": "PASS",
+  "actual": "total 222 KB gz, largest 72 KB"
+ },
+ {
+  "id": "F-02",
+  "tier": "S",
+  "desc": "the job list is not polled every 3 s forever: polling slows down when no job is active",
+  "result": "FAIL",
+  "actual": ""
+ },
+ {
+  "id": "F-03",
+  "tier": "S",
+  "desc": "pages that do not show the job list (Send) do not poll it",
+  "result": "FAIL",
+  "actual": ""
+ }
+]

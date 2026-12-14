@@ -6,17 +6,27 @@ import { jobs, type SendJobDetail, type SendJobRead, type SendRequest } from "@/
 
 const LIST_KEY = "/api/jobs";
 
-export function useJobs() {
-  const { data, error, isLoading } = useSWR<SendJobRead[]>(LIST_KEY, () => jobs.list(), {
-    refreshInterval: 3000,
-    revalidateOnFocus: false,
-  });
+// A job that is still moving (waiting, running or waiting for approval) is worth
+// watching every 3 s; with nothing active the list only needs an occasional look.
+const ACTIVE = new Set(["pending", "scheduled", "running", "awaiting_approval"]);
 
+/** Creating a send, without subscribing to (and polling) the job list. */
+export function useJobActions() {
   async function createSend(body: SendRequest): Promise<SendJobRead> {
     const job = await jobs.create(body);
     await mutate(LIST_KEY);
     return job;
   }
+  return { createSend };
+}
+
+export function useJobs() {
+  const { data, error, isLoading } = useSWR<SendJobRead[]>(LIST_KEY, () => jobs.list(), {
+    refreshInterval: (latest) => ((latest ?? []).some((j) => ACTIVE.has(j.status)) ? 3000 : 20000),
+    revalidateOnFocus: false,
+  });
+
+  const { createSend } = useJobActions();
 
   async function cancelJob(id: number): Promise<void> {
     await jobs.cancel(id);

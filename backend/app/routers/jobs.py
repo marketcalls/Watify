@@ -139,49 +139,73 @@ def _outcome(job: SendJob, c: "JobCounts") -> str | None:
     return "nothing_sent"
 
 
+def _job_counts_many(session: Session, jobs: list[SendJob]) -> dict[int, JobCounts]:
+    """Counts for many jobs with two queries in all, not six per job."""
+    out: dict[int, JobCounts] = {}
+    if not jobs:
+        return out
+    ids = [j.id for j in jobs]
+    by_job: dict[int, dict[str, int]] = {i: {} for i in ids}
+    for job_id, st, n in session.exec(
+        select(SendAttempt.job_id, SendAttempt.status, func.count())
+        .where(SendAttempt.job_id.in_(ids))
+        .group_by(SendAttempt.job_id, SendAttempt.status)
+    ).all():
+        by_job[job_id][st.value if hasattr(st, "value") else st] = int(n)
+    # Attempts are only created when a job starts. Until then show how many
+    # people it is going to, instead of a confusing 0 / 0.
+    waiting = [j for j in jobs if not by_job[j.id] and j.status in (JobStatus.pending, JobStatus.scheduled)]
+    expected: dict[int, int] = {}
+    if waiting:
+        gids = {j.group_id for j in waiting}
+        for gid, n in session.exec(
+            select(Contact.group_id, func.count()).where(Contact.group_id.in_(gids)).group_by(Contact.group_id)
+        ).all():
+            expected[gid] = int(n)
+    for j in jobs:
+        c = by_job[j.id]
+        total = sum(c.values())
+        if total == 0 and j in waiting:
+            e = expected.get(j.group_id, 0)
+            out[j.id] = JobCounts(total=e, pending=e, sent=0, failed=0)
+            continue
+        out[j.id] = JobCounts(
+            total=total,
+            pending=c.get("pending", 0),
+            sent=c.get("sent", 0),
+            failed=c.get("failed", 0),
+            skipped=c.get("skipped", 0),
+            unconfirmed=c.get("unconfirmed", 0),
+        )
+    return out
+
+
 def _job_counts(session: Session, job_id: int, job: SendJob | None = None) -> JobCounts:
-    total = int(
-        session.exec(
-            select(func.count())
-            .select_from(SendAttempt)
-            .where(SendAttempt.job_id == job_id)
-        ).one()
-    )
+    if job is None:
+        job = session.get(SendJob, job_id)
+    return _job_counts_many(session, [job])[job.id]
 
-    def by(s: AttemptStatus) -> int:
-        return int(
-            session.exec(
-                select(func.count())
-                .select_from(SendAttempt)
-                .where(SendAttempt.job_id == job_id, SendAttempt.status == s)
-            ).one()
-        )
 
-    if total == 0 and job is not None and job.status in (JobStatus.pending, JobStatus.scheduled):
-        # Attempts are only created when the job starts. Until then, show how
-        # many people it is going to, instead of a confusing 0 / 0.
-        expected = int(
-            session.exec(
-                select(func.count()).select_from(Contact).where(Contact.group_id == job.group_id)
-            ).one()
-        )
-        return JobCounts(total=expected, pending=expected, sent=0, failed=0)
-
-    return JobCounts(
-        total=total,
-        pending=by(AttemptStatus.pending),
-        sent=by(AttemptStatus.sent),
-        failed=by(AttemptStatus.failed),
-        skipped=by(AttemptStatus.skipped),
-        unconfirmed=by(AttemptStatus.unconfirmed),
-    )
+def _key_names(session: Session, jobs: list[SendJob]) -> dict[int, str]:
+    ids = {j.api_key_id for j in jobs if j.api_key_id}
+    if not ids:
+        return {}
+    return {k.id: k.name for k in session.exec(select(ApiKey).where(ApiKey.id.in_(ids))).all()}
 
 
 def _job_to_read(
-    session: Session, job: SendJob, *, group_name: str | None
+    session: Session,
+    job: SendJob,
+    *,
+    group_name: str | None,
+    counts: JobCounts | None = None,
+    key_names: dict[int, str] | None = None,
 ) -> SendJobRead:
     deleted = job.group_id is None or job.group_id < 1 or group_name is None
-    counts = _job_counts(session, job.id, job)
+    if counts is None:
+        counts = _job_counts(session, job.id, job)
+    if key_names is None:
+        key_names = _key_names(session, [job])
     return SendJobRead(
         id=job.id,
         group_id=job.group_id,
@@ -198,7 +222,7 @@ def _job_to_read(
         counts=counts,
         outcome=_outcome(job, counts),
         resend_of=job.resend_of_job_id,
-        api_key_name=(k.name if job.api_key_id and (k := session.get(ApiKey, job.api_key_id)) else None),
+        api_key_name=key_names.get(job.api_key_id) if job.api_key_id else None,
         approved_at=job.approved_at,
     )
 
@@ -661,7 +685,13 @@ def list_jobs(
     if before is not None:
         stmt = stmt.where(SendJob.id < before)
     rows = session.exec(stmt).all()
-    return [_job_to_read(session, j, group_name=g.name if g else None) for j, g in rows]
+    jobs_ = [j for j, _ in rows]
+    counts = _job_counts_many(session, jobs_)
+    names = _key_names(session, jobs_)
+    return [
+        _job_to_read(session, j, group_name=g.name if g else None, counts=counts[j.id], key_names=names)
+        for j, g in rows
+    ]
 
 
 @router.get(
