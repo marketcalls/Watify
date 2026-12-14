@@ -28,9 +28,29 @@ async function parseBody(res: Response): Promise<unknown> {
   }
 }
 
+// The sign-in cookie lasts 15 minutes; a longer-lived one renews it. Ask for a new one (once at a time,
+// even if several requests fail together), so a page left open does not suddenly stop working.
+let refreshing: Promise<boolean> | null = null;
+function renewSignIn(): Promise<boolean> {
+  if (!refreshing) {
+    refreshing = fetch(`${API_BASE}/api/auth/refresh`, {
+      method: "POST",
+      credentials: "include",
+      headers: { "X-Requested-With": "XMLHttpRequest" },
+    })
+      .then((r) => r.ok)
+      .catch(() => false)
+      .finally(() => {
+        refreshing = null;
+      });
+  }
+  return refreshing;
+}
+
 export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
   const url = path.startsWith("http") ? path : `${API_BASE}${path}`;
-  const res = await fetch(url, {
+  const send = () =>
+    fetch(url, {
     ...init,
     // TKT-0034: cross-origin (3000 -> 8000) so cookies are not sent
     // by default. The backend auth gate (TKT-0025) requires the
@@ -50,6 +70,10 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
       ...(init?.headers ?? {}),
     },
   });
+  let res = await send();
+  if (res.status === 401 && !path.startsWith("/api/auth/") && (await renewSignIn())) {
+    res = await send();
+  }
   if (res.status === 401 && !path.startsWith("/api/auth/")) {
     // The sign-in expired while the page was open. Tell the auth cache, so the
     // page's route guard sends the user to the sign-in page, instead of the

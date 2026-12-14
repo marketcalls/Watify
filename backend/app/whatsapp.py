@@ -227,7 +227,10 @@ class WaSingleton:
                 from app.db import engine
 
                 with Session(engine) as db:
-                    return bool(sc.has_session(db))
+                    if sc.has_session(db):
+                        return True
+                # No encrypted row yet: an older plaintext whatsapp.db still counts, so the
+                # app reconnects at start-up and moves it into the encrypted store.
             if not DB_PATH.exists():
                 return False
             con = sqlite3.connect(f"file:{DB_PATH.as_posix()}?mode=ro", uri=True, timeout=3)
