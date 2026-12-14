@@ -28,6 +28,14 @@ async function parseBody(res: Response): Promise<unknown> {
   }
 }
 
+// Shown when the backend does not answer at all, instead of the browser's "Failed to fetch".
+export const UNREACHABLE =
+  "Cannot reach the Watify server. It may be stopped or restarting. Please try again in a moment.";
+
+export function isUnreachable(e: unknown): boolean {
+  return e instanceof ApiError && e.status === 0;
+}
+
 // The sign-in cookie lasts 15 minutes; a longer-lived one renews it. Ask for a new one (once at a time,
 // even if several requests fail together), so a page left open does not suddenly stop working.
 let refreshing: Promise<boolean> | null = null;
@@ -70,7 +78,13 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
       ...(init?.headers ?? {}),
     },
   });
-  let res = await send();
+  let res: Response;
+  try {
+    res = await send();
+  } catch {
+    // fetch only throws when no answer came back at all (server stopped, restarting or offline).
+    throw new ApiError(0, UNREACHABLE, null);
+  }
   if (res.status === 401 && !path.startsWith("/api/auth/") && (await renewSignIn())) {
     res = await send();
   }

@@ -72,7 +72,7 @@ function LoginForm() {
         if (e.status === 401) setErr({ kind: "invalid" });
         else if (e.status === 429) setErr({ kind: "locked", retryAfter: parseRetryAfter(e.body) });
         else if (e.status === 503) setErr({ kind: "not_configured" });
-        else setErr({ kind: "generic", message: `HTTP ${e.status}` });
+        else setErr({ kind: "generic", message: e.status === 0 ? e.message : `HTTP ${e.status}` });
       } else {
         setErr({ kind: "generic", message: e instanceof Error ? e.message : "network error" });
       }

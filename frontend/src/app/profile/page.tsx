@@ -52,7 +52,7 @@ function fromApiError(e: unknown): FormError {
     if (e.status === 409) return { kind: "username_taken" };
     if (e.status === 422) return { kind: "no_changes" };
     if (e.status === 429) return { kind: "rate_limited" };
-    return { kind: "generic", message: `HTTP ${e.status}` };
+    return { kind: "generic", message: e.status === 0 ? e.message : `HTTP ${e.status}` };
   }
   return { kind: "generic", message: e instanceof Error ? e.message : "network error" };
 }

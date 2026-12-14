@@ -53,7 +53,7 @@ export default function RegisterPage() {
             kind: "validation",
             message: "The backend rejected the form. Check username and password.",
           });
-        else setErr({ kind: "generic", message: `HTTP ${e.status}` });
+        else setErr({ kind: "generic", message: e.status === 0 ? e.message : `HTTP ${e.status}` });
       } else {
         setErr({ kind: "generic", message: e instanceof Error ? e.message : "network error" });
       }
