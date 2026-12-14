@@ -147,7 +147,7 @@ rec("E-04", "M", "an unexpected crash returns no message, path or class name", r
 logging.disable(logging.NOTSET)
 st1, _, b1, _ = http(B, "POST", "/api/auth/login", {"username": "nobody-here", "password": PW}, XHR)
 st2, _, b2, _ = http(B, "POST", "/api/auth/login", {"username": "hardener", "password": PW + "x"}, XHR)
-rec("E-05", "S", "login fails the same way for an unknown user and a wrong password", st1 == st2 and b1 == b2, f"{st1}/{st2} {b1[:50]} | {b2[:50]}")
+rec("E-05", "S", "login fails the same way for an unknown user and a wrong password", st1 == st2 and re.sub(r',?"request_id":"[^"]*"', "", b1) == re.sub(r',?"request_id":"[^"]*"', "", b2), f"{st1}/{st2} {b1[:50]} | {b2[:50]}")
 rec("E-06", "S", "the uvicorn launch hides the Server banner (--no-server-header)", "--no-server-header" in exec_line, exec_line[-90:])
 k = {}
 secret = KEY_SECRET

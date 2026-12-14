@@ -62,6 +62,7 @@ A request without the needed scope gets `403 insufficient_scope` and the scope's
 | Method and path | Scope | What it does |
 |---|---|---|
 | `GET /api/health` | none | Is the backend up. |
+| `GET /api/ready` | none | Can it work right now: `200 {"ready": true, "checks": {"database": "ok", "scheduler": "ok"}}`, or `503` with the failing check set to `error`. For load balancers and uptime monitors. |
 | `GET /api/whoami` | any key | Which key this is and its scopes and expiry. |
 | `GET /api/groups` | groups:read | List groups. `?name=Bootcamp Jan` finds one by name (capitals ignored); returns a list, empty if none. |
 | `POST /api/groups` | groups:write | `{"name": "Bootcamp Jan"}` returns 201, or `409 group_name_taken`. |
@@ -181,6 +182,8 @@ where `detail` is a list; and some errors have no `detail` sentence, only `error
 (`group_full`, `sync_rejected`).
 
 The `detail` of a `401` says why: `api key invalid`, `api key revoked` or `api key expired` (with no key at all it says `missing watify_session cookie`, because the website uses a cookie). A sync that would push a group over its limit is `409 group_full` with `max` and `would_have`.
+
+Every reply carries an `X-Request-ID` header, and every JSON error body carries the same value as `request_id`. Quote it when you report a problem: it is in the server log next to the failure (`rid=...`). You may send your own `X-Request-ID` (8 to 64 letters, digits, `.`, `_` or `-`) and it is echoed back; anything else is replaced.
 
 | Status | Meaning |
 |---|---|

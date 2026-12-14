@@ -11,11 +11,16 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from sqlmodel import Session
 
+from app import preflight
+
+preflight.validate()  # stop here, naming the setting, rather than fail later
+
 from app import __version__
 from app import auth_repo
 from app.auth_middleware import AuthMiddleware
 from app.csrf_middleware import CSRFMiddleware
 from app.security_headers import SecurityHeadersMiddleware
+from app.request_id import RequestIdMiddleware
 from app.db import engine, init_db
 from app.recovery import reconcile_jobs
 from app.whatsapp import WaSingleton
@@ -158,6 +163,10 @@ app.add_middleware(CSRFMiddleware)
 # including the 401/403 the layers above send before the app is reached.
 app.add_middleware(SecurityHeadersMiddleware)
 
+# Outermost of all: gives every request an id before any layer can answer, and
+# stamps it on whatever reply comes back (see request_id.py).
+app.add_middleware(RequestIdMiddleware)
+
 
 @app.exception_handler(StarletteHTTPException)
 async def http_exception_handler(
@@ -267,6 +276,35 @@ def health() -> dict[str, object]:
     }
 
 
+_READY_TABLES = ("user", "friend_group", "send_job", "app_setting")
+
+
+@app.get("/api/ready")
+def ready() -> JSONResponse:
+    """For load balancers and monitors: 200 only when the app can really work.
+    `/api/health` says the process is up; this says the database answers with its
+    tables in place and the scheduler is running. No detail beyond ok/error."""
+    from sqlalchemy import text
+
+    from app.scheduler import get_scheduler
+
+    checks: dict[str, str] = {}
+    try:
+        with Session(engine) as s:
+            for table in _READY_TABLES:
+                s.exec(text(f'SELECT 1 FROM "{table}" LIMIT 1')).first()
+        checks["database"] = "ok"
+    except Exception:  # noqa: BLE001
+        log.exception("readiness: database check failed")
+        checks["database"] = "error"
+    try:
+        checks["scheduler"] = "ok" if get_scheduler().running else "error"
+    except Exception:  # noqa: BLE001
+        checks["scheduler"] = "error"
+    ok = all(v == "ok" for v in checks.values())
+    return JSONResponse(status_code=200 if ok else 503, content={"ready": ok, "checks": checks})
+
+
 def _index_route_scopes() -> None:
     from app.scopes import ANY_KEY  # noqa: F401
 
@@ -279,7 +317,7 @@ def _index_route_scopes() -> None:
             name = getattr(dep.dependency, "required_scope", name)
         if name and name != "*":
             _scope_by_op[op_id] = name
-        elif not name and route.path not in ("/api/health",) and not route.path.startswith("/api/auth/"):
+        elif not name and route.path not in ("/api/health", "/api/ready") and not route.path.startswith("/api/auth/"):
             _session_only_ops.add(op_id)
 
 

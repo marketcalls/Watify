@@ -50,6 +50,7 @@ log = logging.getLogger(__name__)
 
 _ALLOWLIST = frozenset({
     "/api/health",
+    "/api/ready",
     "/api/auth/register",
     "/api/auth/login",
     "/api/auth/refresh",

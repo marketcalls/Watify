@@ -18,6 +18,7 @@ import logging.handlers
 import re
 from pathlib import Path
 
+from app.request_id import RequestIdLogFilter
 from app.settings import settings
 
 _PHONE_RE = re.compile(r"\+?\d{8,15}")
@@ -79,22 +80,24 @@ def configure() -> None:
         root.removeHandler(h)
 
     fmt = logging.Formatter(
-        fmt="%(asctime)s %(levelname)s %(name)s %(message)s",
+        fmt="%(asctime)s %(levelname)s %(name)s%(rid)s %(message)s",
         datefmt="%Y-%m-%dT%H:%M:%S%z",
     )
 
     file_handler = logging.handlers.RotatingFileHandler(
         log_path,
-        maxBytes=2_000_000,
-        backupCount=3,
+        maxBytes=10_000_000,
+        backupCount=5,
         encoding="utf-8",
     )
     file_handler.setFormatter(fmt)
+    file_handler.addFilter(RequestIdLogFilter())
     file_handler.addFilter(PhoneRedactionFilter())
     root.addHandler(file_handler)
 
     stream_handler = logging.StreamHandler()
     stream_handler.setFormatter(fmt)
+    stream_handler.addFilter(RequestIdLogFilter())
     stream_handler.addFilter(PhoneRedactionFilter())
     root.addHandler(stream_handler)
 

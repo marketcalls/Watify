@@ -27,8 +27,22 @@ UV_PYTHON_DIR=/opt/uv-python
 [ -f "$APP_ROOT/backend/.env" ] || die "missing $APP_ROOT/backend/.env -- re-run install.sh"
 
 START=$(date +%s)
+RUN_DIR=/run/watify
+BACKUP_DIR=/var/lib/watify-backups
+PREV=$(git -C "$APP_ROOT" rev-parse HEAD)
+
+step "backup before updating"
+# A bad release must never cost data: take a consistent snapshot first.
+if [ -d "$BACKUP_DIR" ] && command -v uv >/dev/null 2>&1; then
+    (cd "$APP_ROOT/backend" && uv run python scripts/backup.py backup --dest "$BACKUP_DIR" --keep 14) \
+        || die "backup failed -- not updating (fix the backup, or set SKIP_BACKUP=1 to override)"
+    ok "backup written to $BACKUP_DIR"
+else
+    [ "${SKIP_BACKUP:-0}" = "1" ] || die "no backup folder or uv found -- not updating (SKIP_BACKUP=1 to override)"
+fi
 
 step "git pull"
+echo "    previous version: $(git -C "$APP_ROOT" rev-parse --short "$PREV")  (roll back: git -C $APP_ROOT reset --hard $PREV, then restart)"
 git -C "$APP_ROOT" fetch --quiet origin
 git -C "$APP_ROOT" reset --hard origin/main --quiet
 ok "at $(git -C "$APP_ROOT" rev-parse --short HEAD)"
@@ -76,6 +90,20 @@ for u in watify watify-frontend; do
         die "$u failed to restart -- journalctl -u $u -n 50"
     fi
 done
+
+step "check the app answers"
+READY=0
+for i in $(seq 1 30); do
+    if curl -fsS --unix-socket "$RUN_DIR/watify.sock" http://localhost/api/ready >/dev/null 2>&1; then READY=1; break; fi
+    sleep 1
+done
+if [ "$READY" -ne 1 ]; then
+    echo "${C_RED}    [error]${C_RESET} the new version did not become ready in 30 s" >&2
+    echo "    roll back:  git -C $APP_ROOT reset --hard $PREV && cd $APP_ROOT/backend && uv sync && systemctl restart watify watify-frontend" >&2
+    echo "    data:       the pre-update backup is in $BACKUP_DIR (backend/scripts/backup.py restore)" >&2
+    die "update failed its readiness check -- journalctl -u watify -n 50"
+fi
+ok "ready"
 
 END=$(date +%s)
 echo

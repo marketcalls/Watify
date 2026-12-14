@@ -1,0 +1,205 @@
+[
+ {
+  "id": "BR-01",
+  "tier": "M",
+  "desc": "a backup/restore tool exists (backend/scripts/backup.py)",
+  "result": "FAIL",
+  "actual": ""
+ },
+ {
+  "id": "BR-02",
+  "tier": "M",
+  "desc": "a backup taken while the app is running and writing is a consistent copy (integrity ok, nothing committed earlier is missing)",
+  "result": "FAIL",
+  "actual": "(-1, False, False, 'no script')"
+ },
+ {
+  "id": "BR-03",
+  "tier": "M",
+  "desc": "restoring into a fresh folder gives a working app: same login, groups, jobs, API key and saved WhatsApp session row",
+  "result": "FAIL",
+  "actual": "-1"
+ },
+ {
+  "id": "BR-04",
+  "tier": "M",
+  "desc": "restore refuses to overwrite existing data, and refuses a damaged backup (checksum), without touching anything",
+  "result": "FAIL",
+  "actual": "(-1, -1)"
+ },
+ {
+  "id": "BR-05",
+  "tier": "S",
+  "desc": "--keep N prunes old backups, keeping only the newest N",
+  "result": "FAIL",
+  "actual": "0"
+ },
+ {
+  "id": "BR-06",
+  "tier": "S",
+  "desc": "a backup carries a manifest (sizes, sha256, row counts, version) and never includes the app secret",
+  "result": "FAIL",
+  "actual": ""
+ },
+ {
+  "id": "BR-07",
+  "tier": "S",
+  "desc": "install.sh schedules a nightly backup and update.sh takes a backup before it changes anything",
+  "result": "FAIL",
+  "actual": "(False, False)"
+ },
+ {
+  "id": "IU-01",
+  "tier": "M",
+  "desc": "install.sh and update.sh have valid shell syntax",
+  "result": "PASS",
+  "actual": "[0, 0]"
+ },
+ {
+  "id": "IU-02",
+  "tier": "M",
+  "desc": "update.sh checks the app answers after restart and, if not, says how to go back",
+  "result": "FAIL",
+  "actual": ""
+ },
+ {
+  "id": "IU-03",
+  "tier": "S",
+  "desc": "update.sh prints the commit it came from (to roll back to) before resetting",
+  "result": "FAIL",
+  "actual": ""
+ },
+ {
+  "id": "IU-04",
+  "tier": "S",
+  "desc": "install.sh keeps an existing app secret and database on a re-run",
+  "result": "PASS",
+  "actual": ""
+ },
+ {
+  "id": "IU-05",
+  "tier": "S",
+  "desc": "both scripts stop on the first error and require root",
+  "result": "PASS",
+  "actual": ""
+ },
+ {
+  "id": "CI-01",
+  "tier": "M",
+  "desc": "a GitHub Actions workflow exists and runs on push and pull request",
+  "result": "FAIL",
+  "actual": "False"
+ },
+ {
+  "id": "CI-02",
+  "tier": "M",
+  "desc": "the workflow runs the API docs check, the backend smoke suites, tsc and vitest",
+  "result": "FAIL",
+  "actual": "['check_api_docs', 'smoke_sending', 'tsc', 'vitest']"
+ },
+ {
+  "id": "CI-03",
+  "tier": "S",
+  "desc": "it pins Python and Node versions and installs from lockfiles (uv sync --frozen, npm ci)",
+  "result": "FAIL",
+  "actual": ""
+ },
+ {
+  "id": "OB-01",
+  "tier": "M",
+  "desc": "every reply has an X-Request-ID; a sane client id is echoed, a hostile or oversized one is replaced",
+  "result": "FAIL",
+  "actual": "('', None)"
+ },
+ {
+  "id": "OB-02",
+  "tier": "M",
+  "desc": "error bodies carry a request_id equal to the X-Request-ID header (401, 404, 422 and 500 envelopes)",
+  "result": "FAIL",
+  "actual": "{'error': 'auth_required', 'detail': 'missing watify_session cookie'}"
+ },
+ {
+  "id": "OB-03",
+  "tier": "M",
+  "desc": "log lines for a request include its request id (so one failing request can be traced)",
+  "result": "FAIL",
+  "actual": ""
+ },
+ {
+  "id": "OB-04",
+  "tier": "M",
+  "desc": "/api/ready exists, needs no login, and reports database and scheduler ready (200)",
+  "result": "FAIL",
+  "actual": "(401, {'error': 'auth_required', 'detail': 'missing watify_session cookie'})"
+ },
+ {
+  "id": "CF-01",
+  "tier": "M",
+  "desc": "an invalid WATIFY_LOG_LEVEL stops start-up with a message that names the setting",
+  "result": "FAIL",
+  "actual": "3"
+ },
+ {
+  "id": "CF-02",
+  "tier": "S",
+  "desc": "a zero or negative session lifetime is refused at start-up, naming the setting",
+  "result": "FAIL",
+  "actual": "None"
+ },
+ {
+  "id": "CF-03",
+  "tier": "S",
+  "desc": "a CORS origin without http(s):// is refused at start-up, naming the setting",
+  "result": "FAIL",
+  "actual": "None"
+ },
+ {
+  "id": "CF-04",
+  "tier": "S",
+  "desc": "a database path that cannot be created stops start-up with a message naming WATIFY_APP_DB",
+  "result": "FAIL",
+  "actual": "3"
+ },
+ {
+  "id": "SH-01",
+  "tier": "M",
+  "desc": "a stop signal ends the app cleanly within 10 s and logs that it stopped (no kill needed)",
+  "result": "PASS",
+  "actual": "0.2"
+ },
+ {
+  "id": "SH-02",
+  "tier": "S",
+  "desc": "the database is intact after a signalled stop",
+  "result": "PASS",
+  "actual": "True"
+ },
+ {
+  "id": "LG-01",
+  "tier": "S",
+  "desc": "log files keep at least 20 MB of history before the oldest is dropped (enough to investigate a past incident)",
+  "result": "FAIL",
+  "actual": "6000000"
+ },
+ {
+  "id": "AL-01",
+  "tier": "M",
+  "desc": "a healthcheck script exits 0 when the app is ready and non-zero when it is down (usable by cron or an uptime monitor)",
+  "result": "FAIL",
+  "actual": "(-1, -1)"
+ },
+ {
+  "id": "AL-02",
+  "tier": "S",
+  "desc": "install.sh schedules the healthcheck and can send an alert (webhook or mail) when it fails",
+  "result": "FAIL",
+  "actual": ""
+ },
+ {
+  "id": "OB-05",
+  "tier": "M",
+  "desc": "/api/ready answers 503 (not 200) when the database is not usable",
+  "result": "FAIL",
+  "actual": "401"
+ }
+]

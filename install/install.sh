@@ -310,6 +310,25 @@ $LOG_DIR/*.log {
 EOF
 ok "logrotate installed (100M, keep 3)"
 
+# Nightly backup (kept 14 days) and a 5-minute health check that can alert.
+# Backups use SQLite's online backup, so they are safe while the app runs.
+# They do NOT contain WATIFY_APP_SECRET: copy backend/.env somewhere safe too.
+# To get alerts, put WATIFY_ALERT_WEBHOOK=<Slack or Discord incoming-webhook URL>
+# in /etc/default/watify-alert (created with a comment only, never overwritten).
+if [ ! -f /etc/default/watify-alert ]; then
+    printf '# WATIFY_ALERT_WEBHOOK=https://hooks.slack.com/services/...\n' > /etc/default/watify-alert
+    chmod 600 /etc/default/watify-alert
+fi
+cat > /etc/cron.d/watify-ops <<CRON
+PATH=/usr/local/bin:/usr/bin:/bin
+UV_CACHE_DIR=$APP_ROOT/.cache/uv
+UV_PYTHON_INSTALL_DIR=$UV_PYTHON_DIR
+30 2 * * * $SVC_USER cd $APP_ROOT/backend && uv run python scripts/backup.py backup --dest $BACKUP_DIR --keep 14 >> $LOG_DIR/backup.log 2>&1
+*/5 * * * * root . /etc/default/watify-alert; cd $APP_ROOT/backend && python3 scripts/healthcheck.py --url https://$DOMAIN >> $LOG_DIR/healthcheck.log 2>&1
+CRON
+chmod 644 /etc/cron.d/watify-ops
+ok "nightly backup (02:30, keep 14) and 5-minute healthcheck scheduled; alerts via /etc/default/watify-alert"
+
 # ------------------------------------------------------------------
 # Step 6: systemd
 # ------------------------------------------------------------------
@@ -586,6 +605,8 @@ echo "  Backend logs         : journalctl -fu watify -- or $LOG_DIR/backend.log"
 echo "  Frontend logs        : journalctl -fu watify-frontend"
 echo "  Restart              : systemctl restart watify watify-frontend"
 echo "  Update to latest main: sudo $APP_ROOT/install/update.sh"
+echo "  Backups              : $BACKUP_DIR (nightly); restore: backend/scripts/backup.py restore"
+echo "  Keep separately      : $APP_ROOT/backend/.env (holds the app secret; not in backups)"
 echo
 echo "  Cloudflare operators : set SSL/TLS mode to 'Full (strict)' in the"
 echo "                         Cloudflare dashboard so the Let's Encrypt cert"
