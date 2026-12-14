@@ -1,0 +1,331 @@
+[
+ {
+  "id": "B-01",
+  "tier": "M",
+  "desc": "API responses carry X-Content-Type-Options: nosniff",
+  "result": "PASS",
+  "actual": "nosniff"
+ },
+ {
+  "id": "B-02",
+  "tier": "M",
+  "desc": "API responses cannot be framed (X-Frame-Options or CSP frame-ancestors)",
+  "result": "PASS",
+  "actual": "DENY"
+ },
+ {
+  "id": "B-03",
+  "tier": "S",
+  "desc": "API responses set a safe Referrer-Policy",
+  "result": "PASS",
+  "actual": "no-referrer"
+ },
+ {
+  "id": "B-04",
+  "tier": "S",
+  "desc": "API responses set a Permissions-Policy",
+  "result": "PASS",
+  "actual": "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+ },
+ {
+  "id": "B-05",
+  "tier": "S",
+  "desc": "the same headers are on error responses (401, 404, 422)",
+  "result": "PASS",
+  "actual": "all present"
+ },
+ {
+  "id": "B-06",
+  "tier": "S",
+  "desc": "logged-in JSON is not cacheable (Cache-Control: no-store)",
+  "result": "PASS",
+  "actual": "no-store"
+ },
+ {
+  "id": "B-07",
+  "tier": "C",
+  "desc": "the backend does not send HSTS itself over plain http (nginx owns it)",
+  "result": "PASS",
+  "actual": "None"
+ },
+ {
+  "id": "B-08",
+  "tier": "C",
+  "desc": "API docs and schema need a login",
+  "result": "PASS",
+  "actual": "401 401"
+ },
+ {
+  "id": "C-01",
+  "tier": "M",
+  "desc": "session cookie is HttpOnly and SameSite=Lax",
+  "result": "PASS",
+  "actual": " HttpOnly; Max-Age=900; Path=/; SameSite=lax"
+ },
+ {
+  "id": "C-02",
+  "tier": "M",
+  "desc": "refresh cookie is HttpOnly and SameSite",
+  "result": "PASS",
+  "actual": " HttpOnly; Max-Age=604800; Path=/; SameSite=lax"
+ },
+ {
+  "id": "C-06",
+  "tier": "S",
+  "desc": "cookies are host-only (no Domain attribute)",
+  "result": "PASS",
+  "actual": ""
+ },
+ {
+  "id": "C-03",
+  "tier": "M",
+  "desc": "cookies get Secure when the proxy says the visitor used https",
+  "result": "PASS",
+  "actual": "200 2 cookies"
+ },
+ {
+  "id": "C-04",
+  "tier": "M",
+  "desc": "behind nginx on a unix socket, uvicorn honours X-Forwarded-Proto/For (so cookies are Secure and clients are told apart)",
+  "result": "PASS",
+  "actual": "flags=* -> {'scheme': 'https', 'client': ('203.0.113.9', 0)}"
+ },
+ {
+  "id": "O-01",
+  "tier": "M",
+  "desc": "a foreign website gets no CORS permission (simple and preflight)",
+  "result": "PASS",
+  "actual": "None None"
+ },
+ {
+  "id": "O-02",
+  "tier": "M",
+  "desc": "the app's own origin is allowed, exactly, with credentials",
+  "result": "PASS",
+  "actual": "http://localhost:3000"
+ },
+ {
+  "id": "O-03",
+  "tier": "S",
+  "desc": "Origin: null is refused",
+  "result": "PASS",
+  "actual": "None"
+ },
+ {
+  "id": "O-04",
+  "tier": "S",
+  "desc": "preflight does not accept arbitrary request headers",
+  "result": "PASS",
+  "actual": "Accept, Accept-Language, Content-Language, Content-Type, X-Requested-With"
+ },
+ {
+  "id": "O-05",
+  "tier": "C",
+  "desc": "preflight does not accept unusual methods (TRACE)",
+  "result": "PASS",
+  "actual": "400"
+ },
+ {
+  "id": "E-01",
+  "tier": "M",
+  "desc": "404 body is a short JSON error with no paths",
+  "result": "PASS",
+  "actual": "{\"error\":\"Not Found\",\"detail\":\"Not Found\"}"
+ },
+ {
+  "id": "E-02",
+  "tier": "M",
+  "desc": "405 body has no paths",
+  "result": "PASS",
+  "actual": "405 {\"error\":\"Method Not Allowed\",\"detail\":\"Method Not Allowed\"}"
+ },
+ {
+  "id": "E-03",
+  "tier": "M",
+  "desc": "malformed JSON gives a 4xx with no paths or code",
+  "result": "PASS",
+  "actual": "422 {\"detail\":[{\"type\":\"json_invalid\",\"loc\":[\"body\",1],\"msg\":\"JSON decode error\",\"input\":{},\"c"
+ },
+ {
+  "id": "E-04",
+  "tier": "M",
+  "desc": "an unexpected crash returns no message, path or class name",
+  "result": "PASS",
+  "actual": "{\"error\":\"internal_error\",\"detail\":\"Something went wrong on the server. It has been logged.\"}"
+ },
+ {
+  "id": "E-05",
+  "tier": "S",
+  "desc": "login fails the same way for an unknown user and a wrong password",
+  "result": "PASS",
+  "actual": "401/401 {\"error\":\"invalid_credentials\",\"detail\":\"wrong use | {\"error\":\"invalid_credentials\",\"detail\":\"wrong use"
+ },
+ {
+  "id": "E-06",
+  "tier": "S",
+  "desc": "the uvicorn launch hides the Server banner (--no-server-header)",
+  "result": "PASS",
+  "actual": "R/watify.sock --forwarded-allow-ips='*' --no-server-header --workers 1 --log-level warning"
+ },
+ {
+  "id": "E-07",
+  "tier": "S",
+  "desc": "an API key in the URL is refused, in the header it works",
+  "result": "PASS",
+  "actual": "query=[401, 401, 401] header=200"
+ },
+ {
+  "id": "C-05",
+  "tier": "S",
+  "desc": "logout expires both cookies",
+  "result": "PASS",
+  "actual": "200 2"
+ },
+ {
+  "id": "K-01",
+  "tier": "M",
+  "desc": "the retired WATIFY_API_KEY env value is not accepted as a key",
+  "result": "PASS",
+  "actual": "401 401"
+ },
+ {
+  "id": "F-01",
+  "tier": "M",
+  "desc": "pages carry X-Content-Type-Options: nosniff",
+  "result": "PASS",
+  "actual": "nosniff"
+ },
+ {
+  "id": "F-02",
+  "tier": "M",
+  "desc": "pages cannot be framed",
+  "result": "PASS",
+  "actual": "DENY"
+ },
+ {
+  "id": "F-03",
+  "tier": "S",
+  "desc": "pages set a safe Referrer-Policy",
+  "result": "PASS",
+  "actual": "strict-origin-when-cross-origin"
+ },
+ {
+  "id": "F-04",
+  "tier": "S",
+  "desc": "pages set a Permissions-Policy",
+  "result": "PASS",
+  "actual": "camera=(), microphone=(), geolocation=(), payment="
+ },
+ {
+  "id": "F-05",
+  "tier": "M",
+  "desc": "a Content-Security-Policy limits scripts, objects, base and framing",
+  "result": "PASS",
+  "actual": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; "
+ },
+ {
+  "id": "F-06",
+  "tier": "S",
+  "desc": "no X-Powered-By banner",
+  "result": "PASS",
+  "actual": "None"
+ },
+ {
+  "id": "F-07",
+  "tier": "S",
+  "desc": "the image optimiser endpoint is not active (the app does not use it)",
+  "result": "PASS",
+  "actual": "404"
+ },
+ {
+  "id": "F-08",
+  "tier": "C",
+  "desc": "no source maps are served",
+  "result": "PASS",
+  "actual": "404"
+ },
+ {
+  "id": "F-09",
+  "tier": "S",
+  "desc": "CSP lets the page reach its own API (connect-src covers the API base)",
+  "result": "PASS",
+  "actual": "connect-src 'self' http://localhost:8000"
+ },
+ {
+  "id": "D-01",
+  "tier": "M",
+  "desc": "no critical advisories in the production frontend packages",
+  "result": "PASS",
+  "actual": "{'info': 0, 'low': 0, 'moderate': 0, 'high': 0, 'critical': 0, 'total': 0}"
+ },
+ {
+  "id": "D-02",
+  "tier": "M",
+  "desc": "no high advisories in the production frontend packages",
+  "result": "PASS",
+  "actual": "{'info': 0, 'low': 0, 'moderate': 0, 'high': 0, 'critical': 0, 'total': 0}"
+ },
+ {
+  "id": "D-03",
+  "tier": "S",
+  "desc": "no moderate advisories in the production frontend packages",
+  "result": "PASS",
+  "actual": "{'info': 0, 'low': 0, 'moderate': 0, 'high': 0, 'critical': 0, 'total': 0}"
+ },
+ {
+  "id": "D-04",
+  "tier": "S",
+  "desc": "no high or critical advisories in the dev tooling either",
+  "result": "PASS",
+  "actual": "{'info': 0, 'low': 0, 'moderate': 0, 'high': 0, 'critical': 0, 'total': 0}"
+ },
+ {
+  "id": "D-05",
+  "tier": "M",
+  "desc": "no known advisories in the packages the backend runs on (web stack, auth, crypto)",
+  "result": "PASS",
+  "actual": "none"
+ },
+ {
+  "id": "D-06",
+  "tier": "S",
+  "desc": "no known advisories in any backend package",
+  "result": "PASS",
+  "actual": "none"
+ },
+ {
+  "id": "D-07",
+  "tier": "C",
+  "desc": "uv.lock is in step with pyproject.toml",
+  "result": "PASS",
+  "actual": "OK lock matches"
+ },
+ {
+  "id": "N-01",
+  "tier": "S",
+  "desc": "nginx hides the headers the backend/Next also set, so each appears once",
+  "result": "PASS",
+  "actual": ""
+ },
+ {
+  "id": "N-02",
+  "tier": "C",
+  "desc": "nginx does not send the retired X-XSS-Protection: 1; mode=block",
+  "result": "PASS",
+  "actual": ""
+ },
+ {
+  "id": "N-03",
+  "tier": "M",
+  "desc": "nginx overwrites X-Forwarded-For with the visitor address instead of appending a client-supplied list",
+  "result": "PASS",
+  "actual": ""
+ },
+ {
+  "id": "N-04",
+  "tier": "S",
+  "desc": "the Next.js service listens on 127.0.0.1 only",
+  "result": "PASS",
+  "actual": ""
+ }
+]

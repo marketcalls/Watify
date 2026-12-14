@@ -336,7 +336,7 @@ Environment=UV_CACHE_DIR=$APP_ROOT/.cache/uv
 Environment=UV_PYTHON_INSTALL_DIR=$UV_PYTHON_DIR
 RuntimeDirectory=watify
 RuntimeDirectoryMode=0770
-ExecStart=/usr/local/bin/uv run uvicorn app.main:app --uds $RUN_DIR/watify.sock --workers 1 --log-level warning
+ExecStart=/usr/local/bin/uv run uvicorn app.main:app --uds $RUN_DIR/watify.sock --forwarded-allow-ips='*' --no-server-header --workers 1 --log-level warning
 Restart=always
 RestartSec=3
 
@@ -438,13 +438,14 @@ server {
     limit_conn watify_conn 50;
 
     # Security headers (TKT-0054: aim for securityheaders.com grade A;
-    # CSP intentionally omitted because Next.js inlines style + we use
-    # a theme-init dangerouslySetInnerHTML script that would need a
-    # per-request nonce -- file a follow-on ticket if CSP is wanted).
+    # The Content-Security-Policy comes from the Next.js app itself
+    # (frontend/next.config.ts) and is passed through untouched; it still
+    # allows inline scripts, because of the theme-init script, until the app
+    # moves to per-request nonces).
     add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
     add_header X-Frame-Options "SAMEORIGIN" always;
     add_header X-Content-Type-Options "nosniff" always;
-    add_header X-XSS-Protection "1; mode=block" always;
+    add_header X-XSS-Protection "0" always;
     add_header Referrer-Policy "strict-origin-when-cross-origin" always;
     add_header Permissions-Policy "accelerometer=(), autoplay=(), camera=(), clipboard-read=(), display-capture=(), encrypted-media=(), fullscreen=(self), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), midi=(), payment=(), picture-in-picture=(), publickey-credentials-get=(), screen-wake-lock=(), sync-xhr=(), usb=(), web-share=(), xr-spatial-tracking=()" always;
     add_header X-Permitted-Cross-Domain-Policies "none" always;
@@ -502,7 +503,17 @@ mkdir -p /etc/nginx/snippets
 cat > /etc/nginx/snippets/watify-proxy.conf <<'EOF'
 proxy_set_header Host $host;
 proxy_set_header X-Real-IP $watify_real_ip;
-proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+# Overwrite, never append: a visitor's own X-Forwarded-For must not reach the app,
+# which now trusts this header (uvicorn runs with --forwarded-allow-ips='*'; only
+# nginx can reach the unix socket).
+proxy_set_header X-Forwarded-For $watify_real_ip;
+# The backend and Next.js send the same security headers when reached directly.
+# Hide their copies so only the ones set in the server block above are sent.
+proxy_hide_header X-Content-Type-Options;
+proxy_hide_header X-Frame-Options;
+proxy_hide_header Referrer-Policy;
+proxy_hide_header Permissions-Policy;
+proxy_hide_header Cross-Origin-Opener-Policy;
 proxy_set_header X-Forwarded-Proto $scheme;
 proxy_read_timeout 60s;
 proxy_send_timeout 60s;

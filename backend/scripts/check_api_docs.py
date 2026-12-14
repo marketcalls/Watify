@@ -29,7 +29,17 @@ norm = lambda p: re.sub(r"\{[^}]+\}", "{}", p)  # noqa: E731
 
 # what the code says
 code = {}  # (METHOD, path) -> scope | None
-for r in app.routes:
+def _api_routes(routes):
+    # Newer FastAPI keeps one wrapper per include_router() call in app.routes.
+    for r in routes:
+        inner = getattr(r, "original_router", None)
+        if inner is not None:
+            yield from _api_routes(inner.routes)
+        else:
+            yield r
+
+
+for r in _api_routes(app.routes):
     if not isinstance(r, APIRoute) or not r.path.startswith("/api/"):
         continue
     scopes = [d.dependency.required_scope for d in r.dependencies if hasattr(d.dependency, "required_scope")]

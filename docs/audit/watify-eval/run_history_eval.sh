@@ -4,7 +4,7 @@
 set -u
 MODE="${1:-new}"
 HERE="$(cd "$(dirname "$0")" && pwd)"; REPO="$HERE/../../.."
-PYV="$REPO/backend/.venv/Scripts/python.exe"; [ -x "$PYV" ] || PYV="$REPO/backend/.venv/bin/python"
+PYV="${WATIFY_PY:-$REPO/backend/.venv/Scripts/python.exe}"; [ -x "$PYV" ] || PYV="$REPO/backend/.venv/bin/python"
 SCR="$(cygpath -m "${TEMP:-/tmp}" 2>/dev/null || echo /tmp)/watify_hist_$MODE"; rm -rf "$SCR"; mkdir -p "$SCR/old"
 OUT="${2:-$SCR/res.json}"
 ( cd "$REPO" && git archive HEAD backend/app | tar -x -C "$SCR/old" )

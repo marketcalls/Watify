@@ -5,7 +5,7 @@ set -u
 HERE="$(cd "$(dirname "$0")" && pwd)"
 BACKEND="$HERE/../../../backend"
 SCR="${SCRATCH_DIR:-$(cygpath -m "${TEMP:-/tmp}" 2>/dev/null || echo /tmp)/watify_sd}"; mkdir -p "$SCR"
-OUT="${1:-$SCR/sd_res.json}"; PY="$BACKEND/.venv/Scripts/python.exe"; [ -x "$PY" ] || PY="$BACKEND/.venv/bin/python"
+OUT="${1:-$SCR/sd_res.json}"; PY="${WATIFY_PY:-$BACKEND/.venv/Scripts/python.exe}"; [ -x "$PY" ] || PY="$BACKEND/.venv/bin/python"
 rm -f "$SCR"/sd.db* "$SCR"/sd_wa.db* 
 SECRET=$($PY -c "import secrets;print(secrets.token_hex(32))"); UNUSEDKEY="old-retired-env-key-1234567890"
 ( cd "$BACKEND" && env WATIFY_APP_DB="$SCR/sd.db" WATIFY_WHATSAPP_DB="$SCR/sd_wa.db" WATIFY_LOG_FILE="$SCR/sd.log" \

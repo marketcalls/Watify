@@ -14,6 +14,7 @@ from app import __version__
 from app import auth_repo
 from app.auth_middleware import AuthMiddleware
 from app.csrf_middleware import CSRFMiddleware
+from app.security_headers import SecurityHeadersMiddleware
 from app.db import engine, init_db
 from app.recovery import reconcile_jobs
 from app.whatsapp import WaSingleton
@@ -122,8 +123,10 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=[settings.cors_origin],
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    # Only what the website itself sends. API keys are for scripts, which
+    # are not subject to CORS, so no key header is listed here.
+    allow_methods=["GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"],
+    allow_headers=["Content-Type", "X-Requested-With"],
 )
 
 # TKT-0025: AuthMiddleware registered AFTER CORS so it sits OUTERMOST
@@ -140,6 +143,10 @@ app.add_middleware(AuthMiddleware)
 # which is fine -- both gates would reject the request anyway, and
 # this layering keeps the CSRF concern self-contained.
 app.add_middleware(CSRFMiddleware)
+
+# Registered last so it is outermost: its headers land on every reply,
+# including the 401/403 the layers above send before the app is reached.
+app.add_middleware(SecurityHeadersMiddleware)
 
 
 @app.exception_handler(StarletteHTTPException)
@@ -177,7 +184,7 @@ async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONR
     log.exception("unhandled error path=%s method=%s", request.url.path, request.method)
     return JSONResponse(
         status_code=500,
-        content={"error": "internal_error", "detail": exc.__class__.__name__},
+        content={"error": "internal_error", "detail": "Something went wrong on the server. It has been logged."},
     )
 
 

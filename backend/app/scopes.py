@@ -45,18 +45,39 @@ def scope(name: str) -> Callable[[], None]:
     return _declares_scope
 
 
+def _find(routes, scope_) -> tuple[bool, bool, str | None]:
+    """(found, unresolved_wrapper_matched, scope). Newer FastAPI does not copy an
+    included router's routes into app.routes: it puts one wrapper object per
+    include_router() call there, holding the router as `original_router`. Look
+    inside those wrappers. A wrapper that matches but whose inner route cannot
+    be resolved counts as session-only (fail closed), never as 'no route'."""
+    unresolved = False
+    for route in routes:
+        match, _ = route.matches(scope_)
+        if match != Match.FULL:
+            continue
+        inner = getattr(route, "original_router", None)
+        if inner is not None:
+            found, _unres, name = _find(inner.routes, scope_)
+            if found:
+                return True, False, name
+            unresolved = True
+            continue
+        for dep in getattr(route, "dependencies", []):
+            name = getattr(dep.dependency, "required_scope", None)
+            if name:
+                return True, False, name
+        return True, False, None
+    return False, unresolved, None
+
+
 def route_scope(request: Request) -> tuple[bool, str | None]:
     """(route_found, scope_the_route_declares). A route with no declared scope
     returns (True, None): session only."""
-    for route in request.app.routes:
-        match, _ = route.matches(request.scope)
-        if match == Match.FULL:
-            for dep in getattr(route, "dependencies", []):
-                name = getattr(dep.dependency, "required_scope", None)
-                if name:
-                    return True, name
-            return True, None
-    return False, None
+    found, unresolved, name = _find(request.app.routes, request.scope)
+    if found:
+        return True, name
+    return unresolved, None
 
 
 def parse_scopes(raw: str) -> frozenset[str]:
