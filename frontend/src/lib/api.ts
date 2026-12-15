@@ -227,9 +227,9 @@ export type AuditRow = {
 export const apiKeys = {
   list: () => api.get<ApiKeyRead[]>("/api/keys"),
   scopes: () => api.get<ScopeInfo[]>("/api/keys/scopes"),
-  create: (b: { name: string; scopes: string[]; expires_in_days: number | null; password: string }) =>
+  create: (b: { name: string; scopes: string[]; expires_in_days: number | null }) =>
     api.post<ApiKeyCreated>("/api/keys", b),
-  rotate: (id: number, password: string) => api.post<ApiKeyCreated>(`/api/keys/${id}/rotate`, { password }),
+  rotate: (id: number) => api.post<ApiKeyCreated>(`/api/keys/${id}/rotate`, {}),
   revoke: (id: number) => api.del<void>(`/api/keys/${id}`),
   audit: () => api.get<AuditRow[]>("/api/audit?limit=50"),
 };

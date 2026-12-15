@@ -11,7 +11,7 @@ own: it waits until you approve it on the website** (section 4).
 ## 1. Keys
 
 Open **API** in the website menu, name the key (for example `Grok bot`), tick what it may do, choose when it
-expires, enter your password and press **Create key**. The key is shown **once**. Watify keeps only a
+expires and press **Create key** (no password is asked; being signed in is enough). The key is shown **once**. Watify keeps only a
 fingerprint, so a lost key cannot be recovered; use **Replace** to get a new one.
 
 - Make one key per agent. **Revoke** switches one off immediately. **Replace** issues a new key with the same name and permissions and revokes the old one.

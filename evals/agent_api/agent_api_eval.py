@@ -63,8 +63,10 @@ def mk(name, scopes, days=90):
 
 
 # ---------- keys
-st, k = web("POST", "/api/keys", {"name": "Bad", "scopes": ["groups:read"], "password": "wrong"})
-rec("K1 creating a key needs the password", st == 401, st)
+st, k = web("POST", "/api/keys", {"name": "NoPw", "scopes": ["groups:read"]})
+rec("K1 creating a key from the browser needs no password", st == 201, st)
+if st == 201:
+    web("DELETE", f"/api/keys/{k['id']}")
 full = mk("Everything", ["groups:read", "contacts:read", "groups:write", "groups:delete", "contacts:write", "jobs:read", "jobs:cancel", "wa:read", "wa:control"])
 rec("K2 secret is wfy_ and shown on creation", full["secret"].startswith("wfy_") and len(full["secret"]) >= 40, full["prefix"])
 st, lst = web("GET", "/api/keys")

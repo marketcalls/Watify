@@ -2,7 +2,8 @@
 
 Nothing here declares a scope, so these routes are browser-only: a key can
 never create, change, rotate or list keys, or read the audit log. Creating and
-rotating a key needs the account password again, as changing it does.
+no password is asked: the browser sign-in is enough. A `password` field sent by an older
+client is accepted and ignored.
 """
 
 from datetime import timedelta
@@ -11,7 +12,7 @@ from fastapi import APIRouter, Cookie, Depends, HTTPException, Query, Request, R
 from pydantic import BaseModel, Field
 from sqlmodel import Session, select
 
-from app import api_keys, auth_repo
+from app import api_keys
 from app.db import get_session
 from app.limiter import limiter
 from app.models import ApiAudit, ApiKey
@@ -28,18 +29,18 @@ class ApiKeyCreate(BaseModel):
     scopes: list[str] = Field(default_factory=lambda: list(DEFAULT_SCOPES))
     # null means the key never expires; leaving it out means 90 days.
     expires_in_days: int | None = Field(default=api_keys.DEFAULT_LIFETIME_DAYS, ge=1, le=3650)
-    password: str = Field(min_length=1, max_length=256)
+    password: str | None = Field(default=None, max_length=256, description="Ignored; no longer needed")
 
 
 class ApiKeyUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=80)
     scopes: list[str] | None = None
     expires_in_days: int | None = Field(default=None, ge=1, le=3650)
-    password: str | None = Field(default=None, max_length=256, description="Required to change scopes or expiry")
+    password: str | None = Field(default=None, max_length=256, description="Ignored; no longer needed")
 
 
 class PasswordBody(BaseModel):
-    password: str = Field(min_length=1, max_length=256)
+    password: str | None = Field(default=None, max_length=256, description="Ignored; no longer needed")
 
 
 class ApiKeyRead(BaseModel):
@@ -101,15 +102,6 @@ def _check_scopes(scopes: list[str]) -> list[str]:
     return clean
 
 
-def _check_password(db: Session, user, password: str) -> None:
-    ok = auth_repo.verify_credentials(db, user.username, password)
-    if ok is None or ok.id != user.id:
-        raise HTTPException(
-            status_code=401,
-            detail={"error": "invalid_credentials", "detail": "password is wrong"},
-        )
-
-
 @router.get("/scopes", response_model=list[ScopeInfo])
 def list_scopes() -> list[ScopeInfo]:
     return [
@@ -132,8 +124,7 @@ def create_key(
     watify_session: str | None = Cookie(default=None),
     session: Session = Depends(get_session),
 ) -> ApiKeyCreated:
-    user = _current_user_or_401(watify_session, session)
-    _check_password(session, user, body.password)
+    _current_user_or_401(watify_session, session)
     name = body.name.strip()
     if not name:
         raise HTTPException(status_code=422, detail="name_blank")
@@ -157,19 +148,12 @@ def update_key(
     watify_session: str | None = Cookie(default=None),
     session: Session = Depends(get_session),
 ) -> ApiKeyRead:
-    user = _current_user_or_401(watify_session, session)
+    _current_user_or_401(watify_session, session)
     row = session.get(ApiKey, key_id)
     if row is None:
         raise HTTPException(status_code=404, detail="key_not_found")
     if row.revoked_at is not None:
         raise HTTPException(status_code=409, detail="key_already_revoked")
-    if body.scopes is not None or body.expires_in_days is not None:
-        if not body.password:
-            raise HTTPException(
-                status_code=401,
-                detail={"error": "password_required", "detail": "enter your password to change scopes or expiry"},
-            )
-        _check_password(session, user, body.password)
     if body.name is not None:
         name = body.name.strip()
         if not name:
@@ -191,13 +175,12 @@ def update_key(
 def rotate_key(
     request: Request,
     key_id: int,
-    body: PasswordBody,
+    body: PasswordBody | None = None,
     watify_session: str | None = Cookie(default=None),
     session: Session = Depends(get_session),
 ) -> ApiKeyCreated:
     """Issue a new key with the same name, scopes and lifetime, and revoke the old one."""
-    user = _current_user_or_401(watify_session, session)
-    _check_password(session, user, body.password)
+    _current_user_or_401(watify_session, session)
     old = session.get(ApiKey, key_id)
     if old is None:
         raise HTTPException(status_code=404, detail="key_not_found")

@@ -21,7 +21,6 @@ function when(iso: string | null, empty = "never"): string {
 
 function problem(e: unknown, fallback: string): string {
   if (e instanceof ApiError) {
-    if (e.status === 401) return "That password is not right.";
     if (e.status === 409) return "Too many active keys. Revoke one you no longer use.";
     if (e.status === 429) return "Too many tries. Wait a minute.";
   }
@@ -42,12 +41,10 @@ function Inner() {
   const [name, setName] = useState("");
   const [picked, setPicked] = useState<Set<string> | null>(null);
   const [expiry, setExpiry] = useState(0);
-  const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [created, setCreated] = useState<ApiKeyCreated | null>(null);
   const [revoking, setRevoking] = useState<ApiKeyRead | null>(null);
   const [rotating, setRotating] = useState<ApiKeyRead | null>(null);
-  const [rotatePw, setRotatePw] = useState("");
 
   const chosen = picked ?? new Set((scopes ?? []).filter((s) => s.default).map((s) => s.name));
 
@@ -60,7 +57,7 @@ function Inner() {
 
   async function create(e: React.FormEvent) {
     e.preventDefault();
-    if (busy || !name.trim() || chosen.size === 0 || !password) return;
+    if (busy || !name.trim() || chosen.size === 0) return;
     setBusy(true);
     try {
       setCreated(
@@ -68,11 +65,9 @@ function Inner() {
           name: name.trim(),
           scopes: [...chosen],
           expires_in_days: EXPIRY[expiry].days,
-          password,
         }),
       );
       setName("");
-      setPassword("");
       await mutate();
     } catch (err) {
       toast.error(problem(err, "Could not create the key."));
@@ -106,13 +101,12 @@ function Inner() {
   }
 
   async function doRotate() {
-    if (!rotating || !rotatePw) return;
+    if (!rotating) return;
     setBusy(true);
     try {
-      setCreated(await apiKeys.rotate(rotating.id, rotatePw));
+      setCreated(await apiKeys.rotate(rotating.id));
       await mutate();
       setRotating(null);
-      setRotatePw("");
     } catch (err) {
       toast.error(problem(err, "Could not replace the key."));
     } finally {
@@ -186,21 +180,9 @@ function Inner() {
           </fieldset>
 
           <div className="flex flex-wrap gap-2">
-            <label htmlFor="key-password" className="sr-only">
-              Your password
-            </label>
-            <input
-              id="key-password"
-              type="password"
-              autoComplete="current-password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="Your password, to confirm"
-              className={`${field} flex-1 basis-56`}
-            />
             <button
               type="submit"
-              disabled={busy || !name.trim() || chosen.size === 0 || !password}
+              disabled={busy || !name.trim() || chosen.size === 0}
               className="shrink-0 rounded-md bg-zinc-900 text-white dark:bg-white dark:text-zinc-900 px-4 py-2 text-sm disabled:opacity-50"
             >
               Create key
@@ -338,29 +320,14 @@ function Inner() {
         open={rotating !== null}
         title={rotating ? `Replace “${rotating.name}”?` : ""}
         confirmLabel="Replace key"
-        busy={busy || !rotatePw}
+        busy={busy}
         onConfirm={doRotate}
-        onCancel={() => {
-          setRotating(null);
-          setRotatePw("");
-        }}
+        onCancel={() => setRotating(null)}
       >
         <p>
           A new key with the same name and permissions is made and shown once. The old key stops working
           immediately, so update whatever uses it.
         </p>
-        <label htmlFor="rotate-password" className="sr-only">
-          Your password
-        </label>
-        <input
-          id="rotate-password"
-          type="password"
-          autoComplete="current-password"
-          value={rotatePw}
-          onChange={(e) => setRotatePw(e.target.value)}
-          placeholder="Your password, to confirm"
-          className={`${field} mt-3 w-full`}
-        />
       </ConfirmDialog>
     </div>
   );
