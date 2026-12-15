@@ -1,0 +1,6 @@
+UX browser suite, 2026-12-15, final frontend (after the consent column), throwaway stack on 18990/18991, fake WhatsApp layer.
+First run: 25/27. Failed M-01 (horizontal overflow on /groups at 360 px, 5 px) and M-05 (20 Remove buttons off screen):
+the new "Agreed" column made the contacts table wider than a phone.
+Fix: the column is hidden below the sm breakpoint and the agreement is shown under the phone number there.
+Second run: 27/27 (M-01..06, A-01..11, S-01.. all PASS; axe 0 serious/critical nodes; 10/10 distinct page titles;
+ConfirmDialog labelled, focus trapped, Esc closes, focus returns).

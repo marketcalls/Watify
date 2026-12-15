@@ -319,7 +319,7 @@ function GroupDetailPanel({
             <tr>
               <th className="px-3 py-2">Name</th>
               <th className="px-3 py-2">Phone</th>
-              <th className="px-3 py-2">Agreed</th>
+              <th className="hidden sm:table-cell px-3 py-2">Agreed</th>
               <th className="px-3 py-2 w-20">
                 <span className="sr-only">Actions</span>
               </th>
@@ -349,8 +349,13 @@ function GroupDetailPanel({
                       <span>{c.name}</span>
                     </span>
                   </td>
-                  <td className="px-3 py-2 font-mono text-xs whitespace-nowrap">{formatPhone(c.phone_e164)}</td>
-                  <td className="px-3 py-2 text-xs whitespace-nowrap">
+                  <td className="px-3 py-2 font-mono text-xs whitespace-nowrap">
+                    {formatPhone(c.phone_e164)}
+                    <span className="mt-0.5 block font-sans text-zinc-600 dark:text-zinc-400 sm:hidden">
+                      {c.consent_source ? `Agreed: ${CONSENT_LABELS[c.consent_source] ?? c.consent_source}` : "Agreement not recorded"}
+                    </span>
+                  </td>
+                  <td className="hidden sm:table-cell px-3 py-2 text-xs whitespace-nowrap">
                     {c.consent_source ? (
                       <span title={c.consent_note || undefined}>{CONSENT_LABELS[c.consent_source] ?? c.consent_source}</span>
                     ) : (
