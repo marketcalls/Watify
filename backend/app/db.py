@@ -104,6 +104,11 @@ def _add_missing_columns() -> None:
     """create_all never alters an existing table. Add columns introduced after
     a database was first created (there is no migration tool yet)."""
     wanted = {
+        "contact": [
+            ("consent_source", "VARCHAR(40) NOT NULL DEFAULT ''"),
+            ("consent_at", "DATETIME"),
+            ("consent_note", "VARCHAR(200) NOT NULL DEFAULT ''"),
+        ],
         "send_attempt": [
             ("message_id", "VARCHAR(128)"),
             ("phone_e164", "VARCHAR(20)"),

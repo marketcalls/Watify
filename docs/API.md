@@ -64,14 +64,14 @@ A request without the needed scope gets `403 insufficient_scope` and the scope's
 | `GET /api/health` | none | Is the backend up. |
 | `GET /api/ready` | none | Can it work right now: `200 {"ready": true, "checks": {"database": "ok", "scheduler": "ok"}}`, or `503` with the failing check set to `error`. For load balancers and uptime monitors. |
 | `GET /api/whoami` | any key | Which key this is and its scopes and expiry. |
-| `GET /api/groups` | groups:read | List groups. `?name=Bootcamp Jan` finds one by name (capitals ignored); returns a list, empty if none. |
+| `GET /api/groups` | groups:read | List groups, each with `contact_count` and `consent_missing` (contacts with no consent record). `?name=Bootcamp Jan` finds one by name (capitals ignored); returns a list, empty if none. |
 | `POST /api/groups` | groups:write | `{"name": "Bootcamp Jan"}` returns 201, or `409 group_name_taken`. |
 | `GET /api/groups/{id}` | groups:read | A group with its contacts. |
 | `PATCH /api/groups/{id}` | groups:write | `{"name": "..."}` renames. |
 | `DELETE /api/groups/{id}` | groups:delete | Deletes the group and its contacts; 204. **The send history is kept**: its jobs stay in `GET /api/jobs` with `group_deleted: true` and the group's old name, and every recipient's name and number as they were. A group with a held, waiting or running job cannot be deleted, by a key or on the website (`409 group_has_active_jobs`, with the job ids). |
-| `POST /api/groups/{id}/contacts` | contacts:write | `{"name": "Asha", "phone": "+919876543210"}`. `409 duplicate_contact` if the number is already in the group. |
+| `POST /api/groups/{id}/contacts` | contacts:write | `{"name": "Asha", "phone": "+919876543210"}`. Optional consent record: `"consent_source"` (`signup_form`, `in_person`, `phone_call`, `existing_customer`, `whatsapp_inquiry`, `imported_with_consent`, `other`), `"consent_at"` (a time with its zone; default now) and `"consent_note"` (up to 200 characters). `409 duplicate_contact` if the number is already in the group. |
 | `POST /api/groups/{id}/contacts/bulk` | contacts:write | `{"contacts": [...]}` up to 20; skips numbers already there. |
-| `PATCH /api/groups/{id}/contacts/{cid}` | contacts:write | Change `name` and/or `phone`. |
+| `PATCH /api/groups/{id}/contacts/{cid}` | contacts:write | Change `name`, `phone` and/or the consent fields. |
 | `DELETE /api/groups/{id}/contacts/{cid}` | contacts:write | Remove one contact. 204. |
 | `PUT /api/groups/{id}/contacts` | contacts:write | **Sync**: make the group equal a list (section 3). |
 | `POST /api/send` | send:create | Ask to send a message (section 4). Needs an `Idempotency-Key` header. |
@@ -145,9 +145,12 @@ Approve sends it (now, or at its scheduled time); reject sends nothing.
 - **`Idempotency-Key` is required** (8 to 128 letters, digits or `. _ : -`). If a request times out, repeat it with the same key and body: you get the same job back (`200`, header `Idempotent-Replay: true`), never a second one. Keys are remembered per API key, so two agents cannot clash. Reusing a key with a different message is `409 idempotency_conflict`. Make a new key for each new message.
 - **Fields.** `group_id`, `message` (1 to 4096 characters), `schedule` (`"now"`, or a time that **includes its zone**, such as `2026-12-12T18:00:00+05:30` or `...Z`; a time without a zone is refused, and so is one in the past), and optionally `min_delay_s` and `max_delay_s` (each up to 300). Each pause is random between the two.
 - **Pauses.** A key must leave at least 5 seconds between messages (`422 delay_too_short`). If you leave the delays out, 5 and 30 seconds are used.
-- **Replies are not handled.** Watify only sends. It does not read replies, so do not promise "reply STOP": when someone asks to stop, add their number to the do-not-message list (`POST /api/optout`, or on the website).
+- **STOP replies are honoured.** When a person Watify already knows (a contact, or someone it has messaged) answers with a plain request to stop (`STOP`, `stop all`, `unsubscribe`, `opt out`, `please stop`, `remove me`, any capitals or punctuation), their number goes on the do-not-message list with source `stop_reply`, and they get one short confirmation (turn it off with `WATIFY_OPTOUT_REPLY=false`). Only an exact short request counts, so "I will not stop buying" does nothing. `START` brings back someone who unsubscribed this way, never someone the owner added. Group chats, the owner's own messages and senders that are not a phone number are ignored. Not handled: other languages, and numbers WhatsApp shows as a hidden id instead of a phone number. For those, add the number by hand (`POST /api/optout`, or on the website).
+- **Consent.** Each contact can carry where and when the person agreed to be messaged (see the contacts rows above). It is optional. Set `WATIFY_REQUIRE_CONSENT=true` and a contact with no record is skipped (recipient status `skipped`, error `no_consent`).
+- **Alert when WhatsApp drops.** Set `WATIFY_ALERT_WEBHOOK_URL` to an address that accepts a JSON POST (Slack and Discord incoming webhooks, ntfy, Zapier and similar). Watify sends `{"event", "text", "content", "at"}` once when the link is lost, once when it is back, and once if WhatsApp was unlinked from the phone (a new QR scan is needed). The same address also hears when a send made with a key is **held for approval** (which key, which group, how many people) and when any send **finishes** (counts of sent, failed, not confirmed and skipped). These messages never contain phone numbers or the message text. A bot can use that address, or the website's History page, to know when the owner has acted. It never blocks sending or reconnecting, and sends nothing when the setting is empty.
 - **Limits.** In any 24 hours: 100 messages in total and 50 per key (`WATIFY_DAILY_CAP_GLOBAL`, `WATIFY_DAILY_CAP_PER_KEY`). Messages still waiting count as used, so queueing cannot get around it. The website's own sends count toward the total too, and are refused when it is reached. Over the limit is `429 daily_cap`, with `limit`, `used`, `requested` and which limit (`"this key"` or `"all messages"`).
 - **Do-not-message list.** Numbers on it are skipped (recipient status `skipped`, error `opted_out`), checked just before each message, so a number added while a job runs is still honoured. This applies to every send, including the website's.
+- **Pressing Send twice.** An identical send from the website (same group, message and time) within 20 seconds of another is answered with the first job (`200`, header `Idempotent-Replay: true`) instead of a second one, so a double click, a retry or a second tab cannot message everyone twice. A cancelled job does not count, and after 20 seconds the owner can send the same message again on purpose. `WATIFY_DUPLICATE_SEND_WINDOW_S` changes the window; `0` turns it off. Sends by a key use their `Idempotency-Key` instead.
 - **One job at a time.** Jobs never send together; later ones wait their turn.
 - **Not approved in time.** A held job with a schedule whose time passes before you approve it is `missed` and never sent late.
 - **Cancel.** A key can cancel its own job with `DELETE /api/jobs/{id}`; recipients not yet messaged become `skipped`.
@@ -165,25 +168,33 @@ Suggested rollout: keep using approval for a couple of weeks and watch the Histo
 
 ## 5. Errors
 
-Almost every error has the same shape: a short code in `error`, a sentence in `detail`, and sometimes
-extra fields. Test on `error`, show `detail` to a person. These are real answers:
+Every error has the same envelope: a short machine code in `error`, a sentence in `detail`, the `request_id`
+(see below), and sometimes extra fields. Test on `error`, show `detail` to a person. The OpenAPI document
+(`GET /api/openapi.json`, readable with any valid key or the website login) declares this as the `ApiError` schema on every operation's error statuses. Real answers:
 
 ```json
-{"error": "group_not_found", "detail": "group_not_found"}
-{"error": "group_full", "max": 20}
+{"error": "group_not_found", "detail": "Group not found.", "request_id": "3f9a..."}
+{"error": "group_full", "detail": "Group full.", "max": 20}
 {"error": "duplicate_contact", "detail": "Asha already has this number in the group", "contact_id": 1}
 {"error": "insufficient_scope", "scope": "groups:delete", "detail": "this key does not have the 'groups:delete' scope"}
 {"error": "auth_required", "detail": "api key invalid"}
 {"error": "rate_limited", "detail": "5 per 1 minute", "retry_after": 60}
 {"error": "too_many_failed_keys", "detail": "Too many wrong API keys from this address. Try again in 899 seconds."}
 {"error": "daily_cap", "scope": "this key", "limit": 50, "used": 38, "requested": 19, "detail": "..."}
-{"error": "sync_rejected", "reasons": [{"index": 0, "reason": "phone has no country code (3 digits); ..."}]}
+{"error": "sync_rejected", "detail": "Sync rejected.", "reasons": [{"index": 0, "reason": "phone has no country code (3 digits); ..."}]}
+{"error": "not_found", "detail": "Not Found"}
 ```
 
-Two exceptions: a wrong-shaped request body (a missing field, an empty name) is `422` with FastAPI's own
-format, `{"detail": [{"loc": ["body", "name"], "msg": "String should have at least 1 character", ...}]}`,
-where `detail` is a list; and some errors have no `detail` sentence, only `error` and their extra fields
-(`group_full`, `sync_rejected`).
+A refused value is `422` with `error` `validation_error`, a `detail` sentence and a `fields` list that says which
+field is wrong. A value a route refuses (a phone number with no country code) uses the same shape, with the
+field named `request` when no single field is to blame:
+
+```json
+{"error": "validation_error", "detail": "name: String should have at least 1 character",
+ "fields": [{"field": "name", "message": "String should have at least 1 character"}], "request_id": "3f9a..."}
+```
+
+An unknown path (`404`) or a wrong method (`405`) answers in the same envelope, with `error` `not_found` or `method_not_allowed`.
 
 The `detail` of a `401` says why: `api key invalid`, `api key revoked` or `api key expired` (with no key at all it says `missing watify_session cookie`, because the website uses a cookie). A sync that would push a group over its limit is `409 group_full` with `max` and `would_have`.
 

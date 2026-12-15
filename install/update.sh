@@ -71,7 +71,7 @@ PY_REQ=$(awk -F'"' '/^requires-python/ {gsub(/[<>=! ]/, "", $2); print $2; exit}
 [ -z "$PY_REQ" ] && PY_REQ=3.14
 UV_PYTHON_INSTALL_DIR="$UV_PYTHON_DIR" /usr/local/bin/uv python install "$PY_REQ" >/dev/null
 chmod -R a+rX "$UV_PYTHON_DIR"
-UV_PYTHON_INSTALL_DIR="$UV_PYTHON_DIR" UV_CACHE_DIR="$APP_ROOT/.cache/uv" uv sync --quiet
+UV_PYTHON_INSTALL_DIR="$UV_PYTHON_DIR" UV_CACHE_DIR="$APP_ROOT/.cache/uv" uv sync --quiet --no-dev
 ok "uv sync complete"
 
 step "frontend build"
@@ -99,7 +99,7 @@ for i in $(seq 1 30); do
 done
 if [ "$READY" -ne 1 ]; then
     echo "${C_RED}    [error]${C_RESET} the new version did not become ready in 30 s" >&2
-    echo "    roll back:  git -C $APP_ROOT reset --hard $PREV && cd $APP_ROOT/backend && uv sync && systemctl restart watify watify-frontend" >&2
+    echo "    roll back:  git -C $APP_ROOT reset --hard $PREV && cd $APP_ROOT/backend && uv sync --no-dev && systemctl restart watify watify-frontend" >&2
     echo "    data:       the pre-update backup is in $BACKUP_DIR (backend/scripts/backup.py restore)" >&2
     die "update failed its readiness check -- journalctl -u watify -n 50"
 fi

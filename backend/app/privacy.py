@@ -68,7 +68,8 @@ def export_chunks() -> Iterator[str]:
             contacts = s.exec(select(Contact).where(Contact.group_id == g.id).order_by(Contact.id)).all()
             groups.append({
                 "id": g.id, "name": g.name, "created_at": _iso(g.created_at),
-                "contacts": [{"id": c.id, "name": c.name, "phone": c.phone_e164, "created_at": _iso(c.created_at)} for c in contacts],
+                "contacts": [{"id": c.id, "name": c.name, "phone": c.phone_e164, "created_at": _iso(c.created_at),
+                              "consent_source": c.consent_source, "consent_at": _iso(c.consent_at), "consent_note": c.consent_note} for c in contacts],
             })
         yield ', "groups": ' + json.dumps(groups, ensure_ascii=False)
         yield ', "jobs": ['

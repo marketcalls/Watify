@@ -7,9 +7,10 @@ its Add Contact UI deterministically.
 
 import logging
 import threading
+from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
-from sqlalchemy import update
+from sqlalchemy import case, update
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, func, select
 
@@ -51,8 +52,20 @@ def _contact_read(c: Contact, request: Request) -> ContactRead:
     p = _principal(request)
     phone = c.phone_e164 if p is None or p.has("contacts:read") else redact_phone(c.phone_e164)
     return ContactRead(
-        id=c.id, group_id=c.group_id, name=c.name, phone_e164=phone, created_at=c.created_at
+        id=c.id, group_id=c.group_id, name=c.name, phone_e164=phone, created_at=c.created_at,
+        consent_source=c.consent_source or "", consent_at=c.consent_at, consent_note=c.consent_note or "",
     )
+
+
+def _consent_fields(body: ContactCreate) -> dict:
+    """Consent columns for a new contact. A source with no date means 'agreed now'."""
+    if not body.consent_source:
+        return {"consent_source": "", "consent_at": None, "consent_note": body.consent_note.strip()}
+    return {
+        "consent_source": body.consent_source,
+        "consent_at": body.consent_at or datetime.now(timezone.utc),
+        "consent_note": body.consent_note.strip(),
+    }
 
 
 def _get_group_or_404(session: Session, group_id: int) -> FriendGroup:
@@ -102,12 +115,24 @@ def list_groups(
     if name is not None:
         stmt = stmt.where(func.lower(FriendGroup.name) == name.strip().lower())
     groups = session.exec(stmt).all()
+    # One query for every group's counts (not two per group).
+    counts = {
+        gid: (int(n), int(missing or 0))
+        for gid, n, missing in session.exec(
+            select(
+                Contact.group_id,
+                func.count(),
+                func.sum(case((Contact.consent_source == "", 1), else_=0)),
+            ).group_by(Contact.group_id)
+        ).all()
+    }
     return [
         FriendGroupRead(
             id=g.id,
             name=g.name,
             created_at=g.created_at,
-            contact_count=_contact_count(session, g.id),
+            contact_count=counts.get(g.id, (0, 0))[0],
+            consent_missing=counts.get(g.id, (0, 0))[1],
         )
         for g in groups
     ]
@@ -246,7 +271,7 @@ def _add_contact(
                 "contact_id": existing.id,
             },
         )
-    contact = Contact(group_id=group_id, name=name, phone_e164=phone)
+    contact = Contact(group_id=group_id, name=name, phone_e164=phone, **_consent_fields(body))
     session.add(contact)
     session.commit()
     session.refresh(contact)
@@ -327,8 +352,8 @@ def _bulk_add_contacts(
         )
 
     inserted_models = [
-        Contact(group_id=group_id, name=name, phone_e164=phone)
-        for _, name, phone in to_insert
+        Contact(group_id=group_id, name=name, phone_e164=phone, **_consent_fields(body.contacts[i]))
+        for i, name, phone in to_insert
     ]
     session.add_all(inserted_models)
     session.commit()
@@ -387,8 +412,15 @@ def update_contact(
         contact = session.get(Contact, contact_id)
         if contact is None or contact.group_id != group_id:
             raise HTTPException(status_code=404, detail="contact_not_found")
-        if body.name is None and body.phone is None:
+        if all(v is None for v in (body.name, body.phone, body.consent_source, body.consent_at, body.consent_note)):
             raise HTTPException(status_code=422, detail="nothing_to_update")
+        if body.consent_source is not None:
+            contact.consent_source = body.consent_source
+            contact.consent_at = body.consent_at or contact.consent_at or datetime.now(timezone.utc)
+        elif body.consent_at is not None:
+            contact.consent_at = body.consent_at
+        if body.consent_note is not None:
+            contact.consent_note = body.consent_note.strip()
         if body.name is not None:
             name = body.name.strip()
             if not name:

@@ -100,6 +100,11 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
       typeof body === "object" && body && "error" in body
         ? String((body as { error: unknown }).error)
         : `HTTP ${res.status}`;
+    // A refused value comes as error "validation_error" with a sentence in `detail`: show the sentence.
+    if (res.status === 422 && typeof body === "object" && body) {
+      const d = (body as { detail?: unknown }).detail;
+      if (typeof d === "string" && d) message = d;
+    }
     // "Busy" and "storage" errors come with a plain sentence that says to try again: show that, never the code.
     if (res.status === 503 || res.status === 429) {
       const detail = typeof body === "object" && body ? (body as { detail?: unknown }).detail : null;
@@ -249,6 +254,19 @@ export type ContactRead = {
   name: string;
   phone_e164: string;
   created_at: string;
+  consent_source: string;
+  consent_at: string | null;
+  consent_note: string;
+};
+
+export const CONSENT_LABELS: Record<string, string> = {
+  signup_form: "Sign-up form",
+  in_person: "In person",
+  phone_call: "Phone call",
+  existing_customer: "Existing customer",
+  whatsapp_inquiry: "Asked on WhatsApp",
+  imported_with_consent: "Imported with consent",
+  other: "Other",
 };
 
 export type FriendGroupRead = {
@@ -256,6 +274,7 @@ export type FriendGroupRead = {
   name: string;
   created_at: string;
   contact_count: number;
+  consent_missing: number;
 };
 
 export type FriendGroupDetail = {
@@ -278,8 +297,8 @@ export const groups = {
   create: (name: string) => api.post<FriendGroupRead>("/api/groups", { name }),
   rename: (id: number, name: string) => api.patch<FriendGroupRead>(`/api/groups/${id}`, { name }),
   remove: (id: number) => api.del<void>(`/api/groups/${id}`),
-  addContact: (id: number, name: string, phone: string) =>
-    api.post<ContactRead>(`/api/groups/${id}/contacts`, { name, phone }),
+  addContact: (id: number, name: string, phone: string, consent_source?: string) =>
+    api.post<ContactRead>(`/api/groups/${id}/contacts`, consent_source ? { name, phone, consent_source } : { name, phone }),
   removeContact: (id: number, contactId: number) =>
     api.del<void>(`/api/groups/${id}/contacts/${contactId}`),
   bulkAddContacts: (id: number, contacts: { name: string; phone: string }[]) =>

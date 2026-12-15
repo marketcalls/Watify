@@ -29,6 +29,12 @@ if os.environ.get("REAL") != "1":
         state = "ready"
         problem_code = None
         link_lost = False
+        owner_phone = None
+        qr_data_url = None
+        pair_code = None
+        last_error = None
+        last_event_at = None
+        lost_at = None
 
     def _fake(cls, phone, text):
         if os.path.exists(flag("slow")):

@@ -11,5 +11,5 @@ test("public hero renders brand + CTAs", async ({ page }) => {
   await expect(page.getByRole("link", { name: "Sign in" })).toBeVisible();
   // Headline second line (gradient text) -- check substring rather
   // than exact role to keep this independent of the CSS treatment.
-  await expect(page.getByText("friend watchlists")).toBeVisible();
+  await expect(page.getByText("your contact groups")).toBeVisible();
 });

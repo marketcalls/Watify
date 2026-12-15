@@ -6,8 +6,6 @@ import json, sys
 
 raw = {r["id"]: r["result"] for r in json.load(open(sys.argv[1], encoding="utf-8"))}
 OVERRIDES = {
-    "SE-02": ("PARTIAL", "bots: Idempotency-Key required and a retry returns the same job (agent_send 36/36); the website sends no key, so a double submit there is only guarded by the confirm dialog"),
-    "SE-07": ("PASS", "keys cannot go under the minimum delay (delay_too_short, agent_api 61/61); the owner may choose any delay on the website by design"),
     "PF-04": ("PASS", "the fit eval can no longer seed 1,000 jobs through the API (rate limits); the performance loop measures it directly, 20/20"),
     "UX-01": ("PASS", "times carry a zone and the page shows the zone (timezone loop 37/37, UX loops)"),
     "UX-02": ("PASS", "a number without a country code is refused with a sentence (timezone loop; the Groups page shows it)"),
@@ -18,12 +16,12 @@ OVERRIDES = {
     "UX-07": ("PASS", "the Create button no longer overflows (UI fix pass); layout checked at 360/768/1280 (UX loop M-01)"),
     "D-01": ("PASS", "status loop: partly sent / unconfirmed are reported honestly (status_resend 36/36)"),
     "D-04": ("PASS", "job detail lists every recipient's status"),
-    "G-04": ("PARTIAL", "OpenAPI is served at /api/openapi.json behind the owner's sign-in; docs/API.md and GROK_SKILL.md are the bot's reference"),
-    "G-05": ("FAIL", "no webhook or event stream"),
-    "C-01": ("FAIL", "replies are not read; the do-not-message list is filled by hand or by a key with optout:write (documented in API.md)"),
+    "G-04": ("PASS", "OpenAPI at /api/openapi.json is readable with any valid key, declares every status in one shared error schema; docs/API.md and GROK_SKILL.md are the bot's reference (API contract loop 12/12)"),
+    "G-05": ("PASS", "WATIFY_ALERT_WEBHOOK_URL gets a JSON event when a key's send is held, when a send finishes and when the link drops or returns (compliance loop AL-01..AL-11)"),
+    "C-01": ("PASS", "a STOP reply puts the number on the do-not-message list and gets one confirmation (compliance loop CP-01..10, 25/25)"),
+    "C-03": ("PASS", "each contact can carry where and when the person agreed; the group list counts those without; WATIFY_REQUIRE_CONSENT can enforce it (compliance loop CN-01..07)"),
+    "C-04": ("PASS", "WATIFY_ALERT_WEBHOOK_URL sends a message when the link drops and when it is back, without blocking (compliance loop AL-01..08)"),
     "C-02": ("PASS", "daily_cap enforced by the API (privacy/agent loops), soft banner on the dashboard"),
-    "C-03": ("FAIL", "no consent fields on a contact"),
-    "C-04": ("PARTIAL", "a lost link is detected, shown as a banner and in /api/health and recovered; no alert outside the app (email or message)"),
     "C-05": ("PASS", "/api/health reports the WhatsApp state"),
 }
 TIER = {

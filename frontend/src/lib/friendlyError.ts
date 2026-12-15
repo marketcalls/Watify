@@ -5,6 +5,7 @@ export function friendlyError(raw: string | null | undefined): string {
   if (!raw) return "";
   const e = raw.trim();
   const l = e.toLowerCase();
+  if (l === "no_consent") return "This person has no consent record and 'require consent' is on, so it was skipped.";
   if (l === "opted_out") return "This number is on the do-not-message list, so it was skipped.";
   if (l === "rejected") return "You rejected this send. Nothing was sent.";
   if (l === "cancelled") return "The job was cancelled before this message went out.";

@@ -1,8 +1,12 @@
+import http
+import json
 import logging
+import re
 import threading
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import OperationalError, StatementError
@@ -147,8 +151,62 @@ def _custom_openapi():
                 op["description"] = (op.get("description") or "") + f"\n\n**Key scope:** `{needed}`"
             elif op.get("operationId") in _session_only_ops:
                 op["description"] = (op.get("description") or "") + "\n\n**Browser login only** (not available to keys)."
+    _declare_errors(schema)
     app.openapi_schema = schema
     return schema
+
+
+# The statuses an operation can answer besides its success, all in the shared ApiError envelope.
+# Declared for every operation that can produce them, so a client generated from the schema is
+# not surprised by a 404 or a 429.
+_ERROR_TEXT = {
+    "401": "Not signed in, or the key is missing, wrong, expired or revoked.",
+    "403": "Refused: the key lacks the scope, the call is browser-only, or the request header that proves a browser is missing.",
+    "404": "The group, contact, job or key does not exist.",
+    "409": "The request conflicts with the current state (duplicate, full, not allowed in this state).",
+    "422": "The request is not valid. `fields` lists what is wrong.",
+    "429": "Too many requests, or a lock-out after failed sign-ins. Wait `retry_after` seconds if given.",
+    "503": "The database is busy or cannot save right now. Nothing was changed; retry after a few seconds.",
+}
+_NO_AUTH_PATHS = {"/api/health", "/api/ready"}
+
+
+def _declare_errors(schema: dict) -> None:
+    schema["components"].setdefault("schemas", {})["ApiError"] = {
+        "type": "object",
+        "required": ["error", "detail"],
+        "properties": {
+            "error": {"type": "string", "description": "A short machine code such as `group_not_found`."},
+            "detail": {"type": "string", "description": "A sentence a person can read."},
+            "request_id": {"type": "string", "description": "Same as the X-Request-ID header; quote it when reporting a problem."},
+            "fields": {
+                "type": "array",
+                "description": "Only on 422: each field at fault.",
+                "items": {"type": "object", "properties": {"field": {"type": "string"}, "message": {"type": "string"}}},
+            },
+            "retry_after": {"type": "number", "description": "Seconds to wait, on 429 and 503."},
+        },
+        "additionalProperties": True,
+    }
+    ref = {"application/json": {"schema": {"$ref": "#/components/schemas/ApiError"}}}
+    for path, item in schema.get("paths", {}).items():
+        for method, op in item.items():
+            if method not in ("get", "post", "put", "patch", "delete") or not isinstance(op, dict):
+                continue
+            want = {"503"} if path in _NO_AUTH_PATHS else {"401", "403", "429", "503"}
+            if path not in _NO_AUTH_PATHS:
+                if "{" in path:
+                    want.add("404")
+                if method != "get":
+                    want.add("409")
+                if op.get("requestBody") or op.get("parameters"):
+                    want.add("422")
+            responses = op.setdefault("responses", {})
+            for code in want:
+                responses[code] = {"description": _ERROR_TEXT.get(code, "Error."), "content": ref}
+            for code, r in list(responses.items()):
+                if code.startswith(("4", "5")) and "ApiError" not in json.dumps(r.get("content", {})):
+                    r["content"] = ref
 
 
 _scope_by_op: dict[str, str] = {}
@@ -197,33 +255,74 @@ app.add_middleware(
 )
 
 
+_SNAKE = re.compile(r"^[a-z][a-z0-9_]*$")
+
+
+def _humanise(code: str) -> str:
+    text = code.replace("_", " ").strip()
+    return (text[:1].upper() + text[1:] + ".") if text else "Request failed."
+
+
+def _status_code_name(status_code: int) -> str:
+    if status_code == 422:
+        return "validation_error"
+    try:
+        return http.HTTPStatus(status_code).phrase.lower().replace(" ", "_").replace("-", "_")
+    except ValueError:
+        return "http_error"
+
+
 @app.exception_handler(StarletteHTTPException)
 async def http_exception_handler(
     request: Request, exc: StarletteHTTPException
 ) -> JSONResponse:
-    """Flatten HTTPException.detail into a top-level body.
+    """Every error reply has the same envelope: `error` (a short machine code), `detail` (a sentence) and,
+    added by the request-id layer, `request_id`. Extra keys a route sets (`max`, `retry_after`, ...) are kept.
 
-    FastAPI's default wraps everything under `{"detail": ...}`. The
-    frontend wants flat error envelopes per REQUIREMENTS S2; this
-    handler maps:
-      detail=dict        -> dict body, inject `error` if missing
-      detail=str         -> {"error": detail, "detail": detail}
-      detail=anything    -> {"error": "http_error", "detail": detail}
-    RequestValidationError (Pydantic 422) is left to FastAPI's default
-    so the per-field error list keeps its standard shape.
+      detail=dict   -> that dict; `error` and `detail` filled in when missing
+      detail=str    -> a code stays the code (`group_not_found`); a phrase such as "Not Found" becomes
+                       error `not_found` with the phrase as detail
+      detail=other  -> error from the status, detail as text
     """
     detail = exc.detail
     if isinstance(detail, dict):
         body: dict = dict(detail)
-        body.setdefault("error", "http_error")
+        body.setdefault("error", _status_code_name(exc.status_code))
+        if not isinstance(body.get("detail"), str) or not body["detail"]:
+            extra = body.get("detail")
+            body["detail"] = _humanise(str(body["error"]))
+            if extra is not None and not isinstance(extra, str):
+                body["info"] = extra
     elif isinstance(detail, str):
-        body = {"error": detail, "detail": detail}
+        if _SNAKE.match(detail):
+            body = {"error": detail, "detail": _humanise(detail)}
+        else:
+            body = {"error": _status_code_name(exc.status_code), "detail": detail}
     else:
-        body = {"error": "http_error", "detail": detail}
+        body = {"error": _status_code_name(exc.status_code), "detail": str(detail)}
+    if exc.status_code == 422:
+        # A route refused a value (for example a phone number): same shape as a schema refusal.
+        if body.get("error") not in ("validation_error",) and not _SNAKE.match(str(body.get("error", ""))):
+            body["error"] = "validation_error"
+        body.setdefault("fields", [{"field": str(body.get("field", "request")), "message": body["detail"]}])
     return JSONResponse(
         status_code=exc.status_code,
         content=body,
         headers=getattr(exc, "headers", None),
+    )
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_exception_handler(request: Request, exc: RequestValidationError) -> JSONResponse:
+    """A request the schema refuses: the same envelope, plus which fields are wrong."""
+    fields = []
+    for e in exc.errors():
+        loc = [str(x) for x in e.get("loc", ()) if x not in ("body", "query", "path")]
+        fields.append({"field": ".".join(loc) or "request", "message": str(e.get("msg", "invalid value"))})
+    summary = "; ".join(f"{f['field']}: {f['message']}" for f in fields[:5]) or "The request is not valid."
+    return JSONResponse(
+        status_code=422,
+        content={"error": "validation_error", "detail": summary, "fields": fields[:20]},
     )
 
 

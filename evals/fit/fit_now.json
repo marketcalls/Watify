@@ -31,7 +31,7 @@
   "dim": "integrity",
   "check": "API timestamps carry a time zone (not ambiguous naive strings)",
   "expected": "all aware",
-  "actual": "['2026-12-14T12:10:16.515906Z', '2026-12-14T12:10:16.526498Z']",
+  "actual": "['2026-12-15T04:35:28.585940Z', '2026-12-15T04:35:28.593496Z']",
   "result": "PASS",
   "note": ""
  },
@@ -58,8 +58,8 @@
   "dim": "api",
   "check": "every error response has the same shape (so a bot parses one format)",
   "expected": "1 shape",
-  "actual": "3 shapes: {'404 group': (404, ('detail', 'error', 'request_id')), '409 dup': (409, ('detail', 'error', 'request_id')), '422 body': (422, ('detail', 'request_id')), '404 job': (404, ('detail', 'error', 'request_id')), '401': (401, ('detail', 'error', 'request_id')), '409 wa': (409, ('error', 'request",
-  "result": "FAIL",
+  "actual": "1 shapes: {'404 group': (404, ('detail', 'error', 'request_id')), '409 dup': (409, ('detail', 'error', 'request_id')), '422 body': (422, ('detail', 'error', 'request_id')), '404 job': (404, ('detail', 'error', 'request_id')), '401': (401, ('detail', 'error', 'request_id')), '409 wa': (409, ('detail'",
+  "result": "PASS",
   "note": ""
  },
  {
@@ -67,8 +67,8 @@
   "dim": "api",
   "check": "every status the API returns is declared in its OpenAPI document",
   "expected": "0 undeclared",
-  "actual": "11 of 38 operations: [('PATCH', '/api/keys/{key_id}', 404), ('DELETE', '/api/keys/{key_id}', 404), ('GET', '/api/groups/{group_id}', 404), ('DELETE', '/api/groups/{group_id}', 404), ('DELETE', '/api/groups/{group_id}/contacts/{contact_id}', 404), ('PATCH', '/api/groups/{group_id}/contacts/{contact_i",
-  "result": "FAIL",
+  "actual": "0 of 38 operations: []",
+  "result": "PASS",
   "note": "bots generated from the schema will not expect 404/409/429"
  },
  {
@@ -94,8 +94,8 @@
   "dim": "sending",
   "check": "an identical send submitted twice is refused or de-duplicated",
   "expected": "second refused / same job",
-  "actual": "201 id=7; 201 id=8",
-  "result": "FAIL",
+  "actual": "201 id=5; 200 id=5",
+  "result": "PASS",
   "note": ""
  },
  {
@@ -112,7 +112,7 @@
   "dim": "sending",
   "check": "a schedule time in the past is refused, not silently accepted",
   "expected": "4xx",
-  "actual": "422 {\"error\":\"schedule_in_past\",\"detail\":\"schedule_in_past\",\"request_id\":\"9b56e06a9b",
+  "actual": "422 {\"error\":\"schedule_in_past\",\"detail\":\"Schedule in past.\",\"fields\":[{\"field\":\"req",
   "result": "PASS",
   "note": ""
  },
@@ -137,11 +137,11 @@
  {
   "id": "SE-07",
   "dim": "sending",
-  "check": "an API caller cannot set a 1-second gap on a 300-person send (WhatsApp throttling guard)",
+  "check": "an API caller (a key) cannot set a 1-second gap on a send (WhatsApp throttling guard)",
   "expected": "refused or floored",
-  "actual": "201 (min delay 1 s accepted)",
-  "result": "FAIL",
-  "note": "the UI default is 3-30 s; the API accepts 1 s, so a bot can send as fast as it likes"
+  "actual": "422 delay_too_short",
+  "result": "PASS",
+  "note": "keys have a minimum delay (delay_too_short); the website owner may still choose any delay"
  },
  {
   "id": "SE-08",
@@ -157,7 +157,7 @@
   "dim": "performance",
   "check": "list 300+ groups: p95 under 300 ms over 60 calls",
   "expected": "< 0.3 s",
-  "actual": "median 140 ms, p95 189 ms",
+  "actual": "median 17 ms, p95 33 ms",
   "result": "PASS",
   "note": ""
  },
@@ -166,7 +166,7 @@
   "dim": "performance",
   "check": "creating a send job returns promptly (p95 under 1 s)",
   "expected": "< 1 s",
-  "actual": "p95 63 ms",
+  "actual": "p95 50 ms",
   "result": "PASS",
   "note": ""
  },
@@ -175,8 +175,8 @@
   "dim": "performance",
   "check": "200 mixed requests on 10 threads: no errors, p95 under 1 s",
   "expected": "0 errors, p95 < 1 s",
-  "actual": "errors=[] p95 1753 ms total 9.9s",
-  "result": "FAIL",
+  "actual": "errors=[] p95 175 ms total 1.2s",
+  "result": "PASS",
   "note": ""
  },
  {
@@ -184,7 +184,7 @@
   "dim": "performance",
   "check": "GET /api/jobs with ~1,000 jobs stays under 1 s",
   "expected": "< 1 s",
-  "actual": "0.02 s for 89 jobs (seeded in 107s, codes [201, 429])",
+  "actual": "0.02 s for 91 jobs (seeded in 56s, codes [201, 429])",
   "result": "PASS",
   "note": "unpaged; grows with every campaign ever sent"
  },

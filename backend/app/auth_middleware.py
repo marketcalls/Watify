@@ -155,6 +155,10 @@ class AuthMiddleware(BaseHTTPMiddleware):
             log.info("AuthMiddleware: rejected api key (%s) at %s", reason, path)
             return _unauthorized(f"api key {reason}")
 
+        if path == "/api/openapi.json":
+            # A bot reads the API description with its own key; the description holds no data.
+            return await call_next(request)
+
         found, needed = route_scope(request)
         if found and (needed is None or (needed != ANY_KEY and not principal.has(needed))):
             await run_in_threadpool(

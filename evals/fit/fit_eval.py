@@ -119,7 +119,9 @@ rec("DI-06", "integrity", "duplicate group names (rename, and different case) ha
 shapes = {}
 def shape(label, resp):
     js = resp["json"]
-    shapes[label] = (resp["status"], tuple(sorted(js.keys())) if isinstance(js, dict) else type(js).__name__)
+    # The envelope is error + detail + request_id; a route may add keys (fields, max, retry_after). Compare the envelope.
+    core = ("detail", "error", "request_id")
+    shapes[label] = (resp["status"], core if isinstance(js, dict) and set(core) <= set(js) else (tuple(sorted(js.keys())) if isinstance(js, dict) else type(js).__name__))
 shape("404 group", call("GET", "/api/groups/999999", ck=CK))
 shape("409 dup", call("POST", "/api/groups", {"name": "di-ren-a"}, ck=CK))
 shape("422 body", call("POST", "/api/groups", {"name": ""}, ck=CK))
@@ -182,9 +184,12 @@ rec("SE-05", "sending", "message length limit is enforced exactly (4096 ok, 4097
 bd = call("POST", "/api/send", {"group_id": gs, "message": "x", "schedule": FUT, "min_delay_s": 30, "max_delay_s": 5}, ck=CK)
 rec("SE-06", "sending", "min delay greater than max delay is refused", "422", bd["status"], bd["status"] == 422)
 
-fast = call("POST", "/api/send", {"group_id": gs, "message": "x", "schedule": FUT, "min_delay_s": 1, "max_delay_s": 1}, ck=CK)
-rec("SE-07", "sending", "an API caller cannot set a 1-second gap on a 300-person send (WhatsApp throttling guard)", "refused or floored", f"{fast['status']} (min delay 1 s accepted)", fast["status"] >= 400,
-    "the UI default is 3-30 s; the API accepts 1 s, so a bot can send as fast as it likes")
+# An API caller means a key. Make one (scoped to sending only) and try a 1-second gap with it.
+kr = call("POST", "/api/keys", {"name": "fit-bot", "scopes": ["send:create", "groups:read"], "password": PW}, ck=CK)
+secret = (kr["json"] or {}).get("secret", "")
+fast = call("POST", "/api/send", {"group_id": gs, "message": "x", "schedule": FUT, "min_delay_s": 1, "max_delay_s": 1}, ck={}, headers={"X-API-Key": secret, "Idempotency-Key": "fit-se07-abcdef"})
+rec("SE-07", "sending", "an API caller (a key) cannot set a 1-second gap on a send (WhatsApp throttling guard)", "refused or floored", f"{fast['status']} {str((fast['json'] or {}).get('error'))}", fast["status"] >= 400 and bool(secret),
+    "keys have a minimum delay (delay_too_short); the website owner may still choose any delay")
 
 cj = call("POST", "/api/send", {"group_id": gs, "message": "cancel me", "schedule": FUT}, ck=CK)["json"]
 dl = call("DELETE", f"/api/jobs/{cj['id']}", ck=CK)

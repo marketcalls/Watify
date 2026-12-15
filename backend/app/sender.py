@@ -19,7 +19,7 @@ from datetime import datetime, timezone
 from sqlalchemy.exc import OperationalError
 from sqlmodel import Session, select
 
-from app import caps
+from app import alerts, caps
 from app.db import engine
 from app.models import (
     AttemptStatus,
@@ -29,6 +29,7 @@ from app.models import (
     SendAttempt,
     SendJob,
 )
+from app.settings import settings
 from app.whatsapp import SendTimeout, WaSingleton
 
 log = logging.getLogger(__name__)
@@ -97,6 +98,28 @@ def run_send_job(job_id: int) -> None:
 
 def _is_opted_out(s: Session, phone: str) -> bool:
     return s.get(OptOut, phone) is not None
+
+
+def _announce_finish(s: Session, job_id: int) -> None:
+    """Tell the owner outside the app how a send ended (needs WATIFY_ALERT_WEBHOOK_URL). Counts only: no
+    names, numbers or message text."""
+    try:
+        job = s.get(SendJob, job_id)
+        if job is None or job.status == JobStatus.cancelled:
+            return
+        counts: dict[str, int] = {}
+        for st in s.exec(select(SendAttempt.status).where(SendAttempt.job_id == job_id)).all():
+            counts[st.value] = counts.get(st.value, 0) + 1
+        parts = [f"{counts[k]} {label}" for k, label in (("sent", "sent"), ("failed", "failed"), ("unconfirmed", "not confirmed"), ("skipped", "skipped")) if counts.get(k)]
+        alerts.notify("job_finished", f"Watify: the send to '{job.group_name or 'a group'}' finished: {', '.join(parts) or 'nobody was messaged'}.")
+    except Exception:  # noqa: BLE001
+        log.debug("could not announce the end of send_job %s", job_id, exc_info=True)
+
+
+def _has_consent(s: Session, attempt: SendAttempt) -> bool:
+    """True when the contact behind this recipient has a consent record. A deleted contact has none."""
+    c = s.get(Contact, attempt.contact_id) if attempt.contact_id is not None else None
+    return c is not None and bool(c.consent_source)
 
 
 def _run_send_job(job_id: int) -> None:
@@ -200,6 +223,14 @@ def _run_send_job(job_id: int) -> None:
 
                     _commit_retry(s, _opted_out, "recipient result")
                     continue
+                if settings.require_consent and not _has_consent(s, attempt):
+                    def _no_consent() -> None:
+                        attempt.status = AttemptStatus.skipped
+                        attempt.error = "no_consent"
+                        s.add(attempt)
+
+                    _commit_retry(s, _no_consent, "recipient result")
+                    continue
                 over = caps.room_for_one_more(s, job.api_key_id, job_id)
                 if over:
                     for rest in pending:
@@ -282,4 +313,5 @@ def _run_send_job(job_id: int) -> None:
             s.add(job)
 
         _commit_retry(s, _finish, "job result")
+        _announce_finish(s, job_id)
     log.info("send_job %s: finished", job_id)

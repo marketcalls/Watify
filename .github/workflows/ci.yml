@@ -34,6 +34,9 @@ jobs:
         run: uvx ruff@0.17.7 check app scripts
       - name: API docs match the code
         run: uv run python scripts/check_api_docs.py
+      - name: Backend tests (pytest)
+        run: uv run pytest -q
+
       - name: Backend suites
         run: |
           uv run python scripts/smoke_crypto.py

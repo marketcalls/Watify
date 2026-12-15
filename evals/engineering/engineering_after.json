@@ -40,7 +40,7 @@
    "tier": "M",
    "desc": "error replies still carry a request id and the security headers (layer order not broken)",
    "result": "PASS",
-   "actual": "('363bc1c27753c681', 'nosniff')"
+   "actual": "('c6ccee1a98d6c01c', 'nosniff')"
   },
   {
    "id": "CX-07",
@@ -123,15 +123,15 @@
    "id": "EN-05",
    "tier": "C",
    "desc": "no backend source file is longer than 800 lines",
-   "result": "FAIL",
-   "actual": "[('whatsapp.py', 934), ('jobs.py', 809)]"
+   "result": "PASS",
+   "actual": "[]"
   },
   {
    "id": "EN-06",
    "tier": "S",
    "desc": "browser end-to-end tests cover at least five user flows",
-   "result": "FAIL",
-   "actual": "1 test(s)"
+   "result": "PASS",
+   "actual": "7 test(s)"
   },
   {
    "id": "EN-07",
@@ -165,8 +165,8 @@
    "id": "EN-11",
    "tier": "C",
    "desc": "backend tests run under a standard runner (pytest)",
-   "result": "FAIL",
-   "actual": "0 test file(s)"
+   "result": "PASS",
+   "actual": "3 test file(s)"
   },
   {
    "id": "EN-12",
@@ -239,6 +239,34 @@
    "actual": "generated + preserved"
   },
   {
+   "id": "LS-14",
+   "tier": "M",
+   "desc": "[compliance loop] a STOP reply reaches the opt-out handler; consent columns carry a database default; alerts run in a thread with a time limit",
+   "result": "PASS",
+   "actual": "hooked + defaults + non-blocking alerts"
+  },
+  {
+   "id": "LS-15",
+   "tier": "M",
+   "desc": "[api loop] errors go through one envelope handler (RequestValidationError and HTTPException) and the OpenAPI document declares them",
+   "result": "PASS",
+   "actual": "envelope + declared errors"
+  },
+  {
+   "id": "LS-16",
+   "tier": "S",
+   "desc": "[send-guard loop] a website send repeated inside the window returns the first job, and the window is a setting",
+   "result": "PASS",
+   "actual": "guard present"
+  },
+  {
+   "id": "LS-17",
+   "tier": "S",
+   "desc": "[pytest] backend tests exist, pytest is a dev dependency and CI runs it; production installs skip dev packages",
+   "result": "PASS",
+   "actual": "tests + CI + --no-dev"
+  },
+  {
    "id": "LS-10",
    "tier": "M",
    "desc": "[every push] no tokens, API keys, JWTs, personal paths or e-mail addresses in the tree",
@@ -267,5 +295,5 @@
    "actual": "all have one"
   }
  ],
- "weighted": 90.8
+ "weighted": 95.9
 }

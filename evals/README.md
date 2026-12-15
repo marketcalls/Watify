@@ -7,6 +7,10 @@ Each folder is one area that was measured in an eval loop: baseline against the 
 | `agent_api/` | Agent API (scoped keys) |
 | `agent_send/` | Agent sends (idempotency, approval) |
 | `auth/` | Authentication and sessions |
+| `compliance/` | STOP replies, consent records, alerts and events outside the app |
+| `api_contract/` | one error envelope, declared statuses in OpenAPI |
+| `send_guard/` | a double click on Send makes one job |
+| `e2e/` | Playwright browser flows against a throwaway stack |
 | `engineering/` | Engineering: CORS parity, upgrade, repo health, lessons guard |
 | `fit/` | Fit for the use case (2026-12-11 scoreboard) and scorecard |
 | `hardening/` | Hardening (dependencies, headers, build) |

@@ -104,6 +104,25 @@ class Settings(BaseSettings):
     # to catch a drop that sent no event.
     wa_probe_s: int = Field(default=15, ge=1, le=600)
 
+    # Outside-the-app alert: when the WhatsApp link drops (and when it is back),
+    # Watify POSTs {"event", "text", "content", "at"} as JSON to this address. That
+    # shape works with Slack and Discord incoming webhooks, ntfy, Zapier and the
+    # like. Empty = no alert (the banner and /api/health still show the state).
+    alert_webhook_url: str = ""
+
+    # A person who replies STOP (or similar) is added to the do-not-message list.
+    # When true, Watify also sends them one short confirmation.
+    optout_reply: bool = True
+
+    # Pressing Send twice (double click, a retry, two tabs) must not message everyone twice: an identical
+    # send from the website (same group, message and time) within this many seconds is answered with the
+    # first job. 0 turns the guard off. Sends by a key use their Idempotency-Key instead.
+    duplicate_send_window_s: int = Field(default=20, ge=0, le=600)
+
+    # When true, a contact with no consent record is skipped at send time
+    # (shown as "no_consent"). Off by default: existing contacts have none.
+    require_consent: bool = False
+
     @field_validator("default_country_code")
     @classmethod
     def _check_default_country_code(cls, v: str) -> str:

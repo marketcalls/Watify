@@ -1,0 +1,68 @@
+{
+ "results": [
+  {
+   "id": "SG-01",
+   "tier": "M",
+   "desc": "the same send twice in a moment gives one job; the second answer is the first job (200, Idempotent-Replay)",
+   "result": "FAIL",
+   "actual": "201 job 1; 201 job 2"
+  },
+  {
+   "id": "SG-02",
+   "tier": "M",
+   "desc": "ten identical sends at once (two tabs, a retry storm) make exactly one job and no error",
+   "result": "FAIL",
+   "actual": "10 job(s), statuses [201]"
+  },
+  {
+   "id": "SG-03",
+   "tier": "S",
+   "desc": "a different message, or the same message at a different time, is a new job",
+   "result": "PASS",
+   "actual": "201 201"
+  },
+  {
+   "id": "SG-04",
+   "tier": "S",
+   "desc": "the same message to a different group is a new job",
+   "result": "PASS",
+   "actual": "201"
+  },
+  {
+   "id": "SG-05",
+   "tier": "S",
+   "desc": "after the short window the owner can deliberately send the same message again",
+   "result": "PASS",
+   "actual": "201"
+  },
+  {
+   "id": "SG-06",
+   "tier": "S",
+   "desc": "a cancelled job does not block sending it again straight away",
+   "result": "PASS",
+   "actual": "201"
+  },
+  {
+   "id": "SG-07",
+   "tier": "C",
+   "desc": "the repeated answer is the normal job record (so the page shows it without special handling)",
+   "result": "PASS",
+   "actual": "['api_key_name', 'approved_at', 'counts', 'created_at', 'finished_at', 'group_deleted']"
+  },
+  {
+   "id": "SG-08",
+   "tier": "S",
+   "desc": "the repeats were not counted: the list holds one job per distinct send",
+   "result": "FAIL",
+   "actual": "2 -> 17 jobs (expected +6: parallel 1, other message, other time, other group, and two deliberate re-sends)"
+  },
+  {
+   "id": "SG-09",
+   "tier": "C",
+   "desc": "the owner can switch the guard off (WATIFY_DUPLICATE_SEND_WINDOW_S=0)",
+   "result": "PASS",
+   "actual": "201 201"
+  }
+ ],
+ "weighted": 55.6
+}

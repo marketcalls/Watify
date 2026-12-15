@@ -22,6 +22,8 @@ const csp = [
 ].join("; ");
 
 const nextConfig: NextConfig = {
+  // A second dev server (the e2e run) needs its own build folder, or Next refuses to start beside the first.
+  distDir: process.env.NEXT_DIST_DIR ?? ".next",
   poweredByHeader: false,
   // The app has no <Image> use; turning the optimiser off removes the
   // /_next/image endpoint and the image-library advisories that go with it.

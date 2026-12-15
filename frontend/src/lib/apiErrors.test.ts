@@ -35,6 +35,18 @@ describe("API errors shown to people", () => {
     expect(e.message).not.toMatch(/storage_unavailable/);
   });
 
+  it("shows the sentence for a refused value (422) and keeps the field list for pages that want it", async () => {
+    reply(422, {
+      error: "validation_error",
+      detail: "phone: needs a country code",
+      fields: [{ field: "phone", message: "needs a country code" }],
+    });
+    const e = await failure(api.post("/api/groups/1/contacts", { name: "A", phone: "12" }));
+    expect(e.status).toBe(422);
+    expect(e.message).toBe("phone: needs a country code");
+    expect((e.body as { fields: unknown[] }).fields).toHaveLength(1);
+  });
+
   it("keeps the error code for other statuses (pages map those themselves)", async () => {
     reply(409, { error: "group_exists", detail: "x" });
     const e = await failure(api.post("/api/groups", { name: "x" }));

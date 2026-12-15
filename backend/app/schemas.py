@@ -2,6 +2,8 @@
 so the wire shapes can evolve independently of the ORM.
 """
 
+from typing import Literal
+
 from pydantic import BaseModel, Field
 
 from app.timeutil import UtcDatetime
@@ -15,9 +17,18 @@ class FriendGroupUpdate(BaseModel):
     name: str = Field(min_length=1, max_length=80)
 
 
+ConsentSource = Literal[
+    "signup_form", "in_person", "phone_call", "existing_customer", "whatsapp_inquiry", "imported_with_consent", "other"
+]
+
+
 class ContactCreate(BaseModel):
     name: str = Field(min_length=1, max_length=80)
     phone: str = Field(min_length=1, max_length=40)
+    # Optional: where the person agreed to be messaged, and when (default: now).
+    consent_source: ConsentSource | None = None
+    consent_at: UtcDatetime | None = None
+    consent_note: str = Field(default="", max_length=200)
 
 
 class ContactRead(BaseModel):
@@ -26,6 +37,9 @@ class ContactRead(BaseModel):
     name: str
     phone_e164: str
     created_at: UtcDatetime
+    consent_source: str = ""
+    consent_at: UtcDatetime | None = None
+    consent_note: str = ""
 
 
 class FriendGroupRead(BaseModel):
@@ -33,6 +47,7 @@ class FriendGroupRead(BaseModel):
     name: str
     created_at: UtcDatetime
     contact_count: int
+    consent_missing: int = 0  # contacts with no consent record
 
 
 class FriendGroupDetail(BaseModel):
@@ -67,6 +82,9 @@ class ContactUpdate(BaseModel):
 
     name: str | None = Field(default=None, min_length=1, max_length=80)
     phone: str | None = Field(default=None, min_length=1, max_length=40)
+    consent_source: ConsentSource | None = None
+    consent_at: UtcDatetime | None = None
+    consent_note: str | None = Field(default=None, max_length=200)
 
 
 class ContactSyncRequest(BaseModel):

@@ -9,7 +9,12 @@ import { formatPhone, initials } from "@/lib/format";
 import RequireAuth from "@/components/RequireAuth";
 import { useGroupDetail } from "@/hooks/useGroupDetail";
 import { useGroups } from "@/hooks/useGroups";
-import { ApiError, GROUP_MAX } from "@/lib/api";
+import { ApiError, CONSENT_LABELS, GROUP_MAX } from "@/lib/api";
+
+function isSchemaRefusal(body: unknown): boolean {
+  const fields = typeof body === "object" && body ? (body as { fields?: unknown }).fields : null;
+  return Array.isArray(fields) && fields.some((f) => f && typeof f === "object" && (f as { field?: string }).field !== "request");
+}
 
 export default function GroupsPage() {
   return (
@@ -164,6 +169,7 @@ function GroupDetailPanel({
   const { detail, isLoading, addContact, removeContact, bulkAddContacts } = useGroupDetail(groupId);
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
+  const [consent, setConsent] = useState("");
   const [rowErr, setRowErr] = useState<string | null>(null);
   const [bulkOpen, setBulkOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -171,6 +177,7 @@ function GroupDetailPanel({
   const [removeTarget, setRemoveTarget] = useState<{ id: number; name: string } | null>(null);
   const nameId = useId();
   const phoneId = useId();
+  const consentId = useId();
 
   if (isLoading || !detail) {
     return <p className="text-sm text-zinc-600 dark:text-zinc-400">Loading group...</p>;
@@ -184,19 +191,21 @@ function GroupDetailPanel({
     setRowErr(null);
     if (!name.trim() || !phone.trim()) return;
     try {
-      await addContact(name.trim(), phone.trim());
+      await addContact(name.trim(), phone.trim(), consent || undefined);
       setName("");
       setPhone("");
+      setConsent("");
     } catch (e) {
       if (e instanceof ApiError) {
         if (e.status === 409 && e.message === "duplicate_contact")
           setRowErr("That number is already in this group.");
         else if (e.status === 409) setRowErr(`This group is full (${GROUP_MAX}).`);
         else if (e.status === 422)
-          // The API explains what is wrong with the number (for example, it
-          // needs a country code). A schema-level 422 only says "HTTP 422".
+          // A route that refuses the number explains why (for example, it needs a
+          // country code): show that. A schema refusal lists fields with technical
+          // messages, so say it in plain words.
           setRowErr(
-            e.message.startsWith("HTTP")
+            isSchemaRefusal(e.body)
               ? "Name or phone is not valid. Include the country code, e.g. +91 98765 43210."
               : e.message,
           );
@@ -267,6 +276,25 @@ function GroupDetailPanel({
             placeholder="+91 9876543210"
           />
         </div>
+        <div className="min-w-[160px]">
+          <label htmlFor={consentId} className="block text-xs uppercase tracking-wide text-zinc-600 dark:text-zinc-400">
+            Agreed to messages
+          </label>
+          <select
+            id={consentId}
+            value={consent}
+            onChange={(e) => setConsent(e.target.value)}
+            disabled={full}
+            className="mt-1 w-full rounded-md border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2 py-1.5 text-sm disabled:opacity-50"
+          >
+            <option value="">Not recorded</option>
+            {Object.entries(CONSENT_LABELS).map(([v, label]) => (
+              <option key={v} value={v}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </div>
         <button
           type="submit"
           disabled={full}
@@ -276,6 +304,13 @@ function GroupDetailPanel({
         </button>
       </form>
 
+      {detail.contacts.some((c) => !c.consent_source) && (
+        <p className="text-xs text-zinc-600 dark:text-zinc-400">
+          {detail.contacts.filter((c) => !c.consent_source).length} of {detail.contacts.length} contacts have no record
+          of agreeing to be messaged. Only message people who asked to hear from you.
+        </p>
+      )}
+
       {rowErr && <p role="alert" className="text-xs text-rose-600 dark:text-rose-400">{rowErr}</p>}
 
       <div className="overflow-x-auto rounded-md border border-zinc-200 dark:border-zinc-800">
@@ -284,6 +319,7 @@ function GroupDetailPanel({
             <tr>
               <th className="px-3 py-2">Name</th>
               <th className="px-3 py-2">Phone</th>
+              <th className="px-3 py-2">Agreed</th>
               <th className="px-3 py-2 w-20">
                 <span className="sr-only">Actions</span>
               </th>
@@ -292,7 +328,7 @@ function GroupDetailPanel({
           <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
             {detail.contacts.length === 0 ? (
               <tr>
-                <td colSpan={3} className="px-3 py-4">
+                <td colSpan={4} className="px-3 py-4">
                   <EmptyState
                     title="No contacts yet"
                     body={`Add one above or paste up to ${GROUP_MAX} rows with the Bulk add button.`}
@@ -314,6 +350,13 @@ function GroupDetailPanel({
                     </span>
                   </td>
                   <td className="px-3 py-2 font-mono text-xs whitespace-nowrap">{formatPhone(c.phone_e164)}</td>
+                  <td className="px-3 py-2 text-xs whitespace-nowrap">
+                    {c.consent_source ? (
+                      <span title={c.consent_note || undefined}>{CONSENT_LABELS[c.consent_source] ?? c.consent_source}</span>
+                    ) : (
+                      <span className="text-zinc-600 dark:text-zinc-400">Not recorded</span>
+                    )}
+                  </td>
                   <td className="px-3 py-2 text-right">
                     <button
                       type="button"

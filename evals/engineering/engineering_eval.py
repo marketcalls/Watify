@@ -276,6 +276,18 @@ rec("LS-08", "M", "[delivery/agent loops] sends by an API key need an Idempotenc
 inst = read(f("install", "install.sh"))
 rec("LS-09", "M", "[privacy loop] the installer generates the session encryption key and keeps it on re-runs (a non-technical admin never hand-edits it)",
     "WATIFY_SESSION_ENCRYPTION_KEY" in inst and "SESSION_KEY" in inst and bool(re.search(r"openssl|secrets\.token|urandom|fernet", inst, re.I)), "generated + preserved")
+wa_src, models_src, alerts_src = read(f("backend", "app", "whatsapp.py")), read(f("backend", "app", "models.py")), read(f("backend", "app", "alerts.py"))
+rec("LS-14", "M", "[compliance loop] a STOP reply reaches the opt-out handler; consent columns carry a database default; alerts run in a thread with a time limit",
+    "replies.handle_inbound" in wa_src and 'server_default' in models_src and "threading.Thread" in alerts_src and "timeout" in alerts_src,
+    "hooked + defaults + non-blocking alerts" if "replies.handle_inbound" in wa_src else "reply handler not hooked")
+jobs_src = read(f("backend", "app", "routers", "jobs.py")); main_src = read(f("backend", "app", "main.py"))
+rec("LS-15", "M", "[api loop] errors go through one envelope handler (RequestValidationError and HTTPException) and the OpenAPI document declares them",
+    "validation_exception_handler" in main_src and "_declare_errors" in main_src and "ApiError" in main_src,
+    "envelope + declared errors" if "_declare_errors" in main_src else "error envelope handlers missing")
+rec("LS-16", "S", "[send-guard loop] a website send repeated inside the window returns the first job, and the window is a setting",
+    "Idempotent-Replay" in jobs_src and "duplicate_send_window_s" in jobs_src, "guard present" if "duplicate_send_window_s" in jobs_src else "guard missing")
+rec("LS-17", "S", "[pytest] backend tests exist, pytest is a dev dependency and CI runs it; production installs skip dev packages",
+    os.path.isdir(f("backend", "tests")) and "pytest" in read(f("backend", "pyproject.toml")) and "pytest" in ci and "--no-dev" in read(f("install", "install.sh")), "tests + CI + --no-dev")
 # no secrets or personal paths in the tracked tree (the pushes were scanned by hand each time; this does it every run)
 pat = re.compile("(" + "|".join([r"gh[op]" + "_[A-Za-z0-9]{20,}", r"\bwfy" + "_[A-Za-z0-9]{20,}", "ey" + r"J[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{10,}", "Users" + r"[/\\]mar" + "ke" + r"[/\\]", "kalaiv" + "ani@"]) + ")")
 leaks = []

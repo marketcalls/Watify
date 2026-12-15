@@ -276,7 +276,7 @@ cd "$APP_ROOT/backend"
 # the systemd unit uses at runtime. Re-runs on an already-built venv
 # stay no-op fast.
 UV_PYTHON_INSTALL_DIR="$UV_PYTHON_DIR" UV_CACHE_DIR="$APP_ROOT/.cache/uv" \
-    uv sync --quiet
+    uv sync --quiet --no-dev
 ok "backend dependencies synced"
 
 cd "$APP_ROOT/frontend"

@@ -26,3 +26,9 @@ select = ["E9", "F", "B"]
 # B023 closures in sender.py are called inside the same loop pass, never later.
 ignore = ["B008", "B904", "B007", "B023"]
 
+[dependency-groups]
+dev = [
+    "httpx2>=2.18.1",
+    "pytest>=9.2.0",
+]
+

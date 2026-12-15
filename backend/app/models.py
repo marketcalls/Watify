@@ -60,6 +60,11 @@ class Contact(SQLModel, table=True):
     name: str = Field(min_length=1, max_length=80)
     phone_e164: str = Field(min_length=6, max_length=20, index=True)
     created_at: datetime = Field(default_factory=_now)
+    # Where and when this person agreed to be messaged. Empty = not recorded.
+    # server_default so a row written by anything but the ORM (a script, an old release) still gets ''.
+    consent_source: str = Field(default="", max_length=40, sa_column_kwargs={"server_default": ""})
+    consent_at: datetime | None = Field(default=None)
+    consent_note: str = Field(default="", max_length=200, sa_column_kwargs={"server_default": ""})
 
     group: FriendGroup | None = Relationship(back_populates="contacts")
 

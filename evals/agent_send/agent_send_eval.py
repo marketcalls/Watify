@@ -181,7 +181,7 @@ for i in range(6):
 rec("A31 global cap stops everyone at its limit (150 here)", any(s == 429 and sc == "all messages" for s, sc in codes), codes)
 con = sqlite3.connect(appdb)
 con.execute("select 1").fetchone(); con.close()
-st, wcap = web("POST", "/api/send", dict(M, schedule=when))
+st, wcap = web("POST", "/api/send", dict(M, message="web cap probe", schedule=when))
 rec("A32 the website is also under the global cap", st in (201, 429) and (st == 201 or wcap["scope"] == "all messages"), st)
 
 # audit has the key's asks

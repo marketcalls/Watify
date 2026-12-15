@@ -11,6 +11,8 @@ Each has the baseline score, the fixes, the re-run, a per-check diff and the reg
 | Report |
 |---|
 | [Watify — Auth Area: Eval Loop Run](loops/watify-auth-eval-loop-2026-12-10.md) |
+| [Watify compliance eval loop: STOP replies, consent, alert outside the app](loops/watify-compliance-eval-loop-2026-12-15.md) |
+| [Watify eval loops: API contract, send guard and the remaining gaps](loops/watify-api-contract-and-send-guard-loop-2026-12-15.md) |
 | [Watify — Delivery Status and Failure Isolation: Eval Loop Run](loops/watify-delivery-failure-eval-loop-2026-12-11.md) |
 | [Watify engineering eval loop: what else can be improved (2026-12-14)](loops/watify-engineering-eval-loop-2026-12-14.md) |
 | [Watify — Eval-Loop Validation Report](loops/watify-eval-loop-validation-2026-12-10.md) |
