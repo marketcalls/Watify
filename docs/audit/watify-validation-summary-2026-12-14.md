@@ -1,6 +1,6 @@
 # Watify: what has been validated, and how (all eval loops, 2026-12-10 to 2026-12-14)
 
-This report pulls the individual eval-loop reports into one view: which aspects of Watify were validated, by what method, with what before-and-after result, and what has **not** been validated. Source reports are in `docs/audit/`; the checks themselves and their raw results are in `docs/audit/watify-eval/`. Code state: branch `auth_eval_loop`, commit `9f14ce5` (pushed to `fork`; the live app runs it).
+This report pulls the individual eval-loop reports into one view: which aspects of Watify were validated, by what method, with what before-and-after result, and what has **not** been validated. Source reports are in `docs/audit/`; the checks themselves and their raw results are in `evals/`. Code state: branch `auth_eval_loop`, commit `9f14ce5` (pushed to `fork`; the live app runs it).
 
 ## 1. How every loop was run
 
@@ -35,7 +35,7 @@ Roughly 376 area checks plus the 83-check probe, the agent suites and the smoke 
 
 ## 3. The regression wall (last full run, commit 9f14ce5)
 
-smoke_sending 22/22, smoke_phone_time pass, wa_health 21/21, restart 15/15, agent_api 61/61, agent_send 36/36, history 23/23, status_resend 36/36, hardening 47/47, security 36/36, production_readiness 29/29, robustness 25/25, performance 20/20, privacy 19/19, vitest 27/27, `tsc` clean, `check_api_docs` "API docs match the code". Anyone can re-run them: each has a `run_*_eval.sh old|new` (baseline versus working tree) in `docs/audit/watify-eval/`.
+smoke_sending 22/22, smoke_phone_time pass, wa_health 21/21, restart 15/15, agent_api 61/61, agent_send 36/36, history 23/23, status_resend 36/36, hardening 47/47, security 36/36, production_readiness 29/29, robustness 25/25, performance 20/20, privacy 19/19, vitest 27/27, `tsc` clean, `check_api_docs` "API docs match the code". Anyone can re-run them: each has a `run_*_eval.sh old|new` (baseline versus working tree) in `evals/`.
 
 ## 4. Kinds of evidence used
 

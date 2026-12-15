@@ -22,7 +22,7 @@ export default function RequireAuth({ children }: { children: React.ReactNode })
       const next = encodeURIComponent(pathname || "/dashboard");
       router.replace(`/login?next=${next}`);
     }
-  }, [isLoading, user, pathname, router]);
+  }, [isLoading, user, unreachable, pathname, router]);
 
   if (!user && unreachable) {
     return (

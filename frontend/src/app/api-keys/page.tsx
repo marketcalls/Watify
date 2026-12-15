@@ -218,10 +218,10 @@ function Inner() {
               {created.secret}
             </code>
             <div className="flex gap-2">
-              <button onClick={() => copy(created.secret)} className="rounded-md border border-zinc-300 dark:border-zinc-700 px-3 py-1.5 text-sm">
+              <button type="button" onClick={() => copy(created.secret)} className="rounded-md border border-zinc-300 dark:border-zinc-700 px-3 py-1.5 text-sm">
                 Copy key
               </button>
-              <button onClick={() => setCreated(null)} className="rounded-md border border-zinc-300 dark:border-zinc-700 px-3 py-1.5 text-sm">
+              <button type="button" onClick={() => setCreated(null)} className="rounded-md border border-zinc-300 dark:border-zinc-700 px-3 py-1.5 text-sm">
                 I have saved it
               </button>
             </div>
@@ -256,6 +256,7 @@ function Inner() {
                     <td className="px-3 py-2">{when(k.last_used_at)}</td>
                     <td className="px-3 py-2 text-right whitespace-nowrap">
                       <button
+                        type="button"
                         onClick={() => setRotating(k)}
                         aria-label={`Replace ${k.name}`}
                         className="mr-2 rounded-md border border-zinc-300 dark:border-zinc-700 px-3 py-1 text-xs"
@@ -263,6 +264,7 @@ function Inner() {
                         Replace
                       </button>
                       <button
+                        type="button"
                         onClick={() => setRevoking(k)}
                         aria-label={`Revoke ${k.name}`}
                         className="rounded-md border border-red-300 text-red-700 dark:text-red-400 px-3 py-1 text-xs"
@@ -284,7 +286,7 @@ function Inner() {
       <section className="space-y-2">
         <div className="flex items-center justify-between">
           <h2 className="font-medium">Recent activity</h2>
-          <button onClick={() => mutateAudit()} className="text-xs underline">
+          <button type="button" onClick={() => mutateAudit()} className="text-xs underline">
             Refresh
           </button>
         </div>

@@ -57,6 +57,7 @@ function HistoryInner() {
       </header>
 
       {all.length > 0 && (
+        /* biome-ignore lint/a11y/useSemanticElements: a row of toggle chips; a fieldset would add a border and padding */
         <div role="group" aria-label="Filter jobs" className="flex flex-wrap gap-2">
           {FILTERS.map((f) => {
             const n = all.filter(matches[f.id]).length;

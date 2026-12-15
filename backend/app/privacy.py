@@ -3,7 +3,7 @@
 All three work on the database directly so the website routes, the start-up purge,
 the daily purge and `scripts/privacy.py` share one implementation.
 
-Decisions (see docs/audit/watify-privacy-at-rest-eval-loop-2026-12-14.md):
+Decisions (see docs/audit/loops/watify-privacy-at-rest-eval-loop-2026-12-14.md):
 - Erase removes a number and its name from contacts, from every job's recipient rows
   and from the audit trail. It keeps the recipient rows themselves, so job counts and
   outcomes stay true. It does NOT remove the do-not-message entry: that list exists

@@ -208,6 +208,7 @@ function SendInner() {
           <span id={`${ids.when}-h`} className="block text-xs uppercase tracking-wide text-zinc-600 dark:text-zinc-400">
             When
           </span>
+          {/* biome-ignore lint/a11y/useSemanticElements: a segmented control; a fieldset would add a border and padding */}
           <div className="inline-flex rounded-lg border border-zinc-300 dark:border-zinc-700 p-0.5" role="group" aria-labelledby={`${ids.when}-h`}>
             <ModeButton active={mode === "now"} onClick={() => setMode("now")} label="Send Now" />
             <ModeButton

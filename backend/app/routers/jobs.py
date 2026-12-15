@@ -5,7 +5,6 @@ import json
 import re
 import threading
 from datetime import datetime, timedelta, timezone
-from typing import Literal
 
 from apscheduler.triggers.date import DateTrigger
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, Response, status

@@ -17,7 +17,6 @@ from app.constants import MAX_CONTACTS_PER_GROUP
 from app.db import get_session
 from app.jid import InvalidPhoneError, normalize_phone, redact_phone
 from app.models import Contact, FriendGroup, JobStatus, SendJob
-from app.scheduler import aps_job_id, get_scheduler
 from app.scopes import scope
 from app.schemas import (
     BulkContactsRequest,

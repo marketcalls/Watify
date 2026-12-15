@@ -6,6 +6,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import OperationalError, StatementError
+from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 from slowapi.errors import RateLimitExceeded
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
@@ -265,6 +266,18 @@ async def database_busy_handler(request: Request, exc: OperationalError) -> JSON
     return JSONResponse(
         status_code=503,
         content={"error": code, "detail": detail, "retry_after": 5},
+        headers={"Retry-After": "5"},
+    )
+
+
+@app.exception_handler(PoolTimeoutError)
+async def pool_busy_handler(request: Request, exc: PoolTimeoutError) -> JSONResponse:
+    """Every database connection was in use for the whole wait (a burst of parallel requests).
+    That is load, not a bug: answer 503 with Retry-After like any other busy database."""
+    log.warning("database connection pool exhausted on %s %s", request.method, request.url.path)
+    return JSONResponse(
+        status_code=503,
+        content={"error": "database_busy", "detail": "The database is busy. Try again in a few seconds.", "retry_after": 5},
         headers={"Retry-After": "5"},
     )
 

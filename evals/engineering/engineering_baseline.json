@@ -1,0 +1,180 @@
+{
+ "results": [
+  {
+   "id": "CX-01",
+   "tier": "M",
+   "desc": "a 401 from the sign-in gate carries the CORS headers, so the website can read it (not a network failure)",
+   "result": "FAIL",
+   "actual": "(401, None)"
+  },
+  {
+   "id": "CX-02",
+   "tier": "M",
+   "desc": "the browser's pre-flight check is answered with the origin, credentials and methods",
+   "result": "PASS",
+   "actual": "(200, 'http://localhost:3000')"
+  },
+  {
+   "id": "CX-03",
+   "tier": "M",
+   "desc": "another website's origin is never allowed (no CORS header, no wildcard) even on a 401",
+   "result": "PASS",
+   "actual": "(401, None)"
+  },
+  {
+   "id": "CX-04",
+   "tier": "S",
+   "desc": "a 404 and a 422 for a signed-in user also carry the CORS headers",
+   "result": "PASS",
+   "actual": "(404, 422)"
+  },
+  {
+   "id": "CX-05",
+   "tier": "S",
+   "desc": "the lock-out reply (429) carries the CORS headers and the wait time",
+   "result": "PASS",
+   "actual": "(429, 'http://localhost:3000', '900')"
+  },
+  {
+   "id": "CX-06",
+   "tier": "M",
+   "desc": "error replies still carry a request id and the security headers (layer order not broken)",
+   "result": "PASS",
+   "actual": "('3677e9dfe65721c5', 'nosniff')"
+  },
+  {
+   "id": "CX-07",
+   "tier": "M",
+   "desc": "the 401 body is readable JSON with an error code the website can act on",
+   "result": "PASS",
+   "actual": "{'error': 'auth_required', 'detail': 'missing watify_session cookie', 'request_i"
+  },
+  {
+   "id": "UP-01",
+   "tier": "M",
+   "desc": "a database from the old release opens under the current code: same login works, group and contact are still there",
+   "result": "PASS",
+   "actual": "(True, 200, ['Old Bootcamp'], 1)"
+  },
+  {
+   "id": "UP-02",
+   "tier": "S",
+   "desc": "endpoints added since then work on the upgraded data (summary, export, create)",
+   "result": "PASS",
+   "actual": "(200, 200, 201)"
+  },
+  {
+   "id": "UP-03",
+   "tier": "S",
+   "desc": "no errors or tracebacks in the start-up log of the upgraded database",
+   "result": "PASS",
+   "actual": "[]"
+  },
+  {
+   "id": "UP-04",
+   "tier": "C",
+   "desc": "a second start on the upgraded database keeps everything and adds nothing",
+   "result": "PASS",
+   "actual": "['New After Upgrade', 'Old Bootcamp']"
+  },
+  {
+   "id": "UP-05",
+   "tier": "S",
+   "desc": "after the upgrade the database records its layout version (PRAGMA user_version is set)",
+   "result": "FAIL",
+   "actual": "user_version=0"
+  },
+  {
+   "id": "UP-06",
+   "tier": "M",
+   "desc": "a database written by a newer release is refused with a clear message, not opened and altered",
+   "result": "FAIL",
+   "actual": "started=True"
+  },
+  {
+   "id": "EN-01",
+   "tier": "S",
+   "desc": "CI runs the audit suites (agent_api, hardening, security, privacy, ...) not only the five smoke scripts",
+   "result": "FAIL",
+   "actual": "only smoke scripts"
+  },
+  {
+   "id": "EN-02",
+   "tier": "S",
+   "desc": "Python lint or type checks are configured and run in CI (ruff, mypy or pyright)",
+   "result": "FAIL",
+   "actual": "none"
+  },
+  {
+   "id": "EN-03",
+   "tier": "S",
+   "desc": "the frontend linter runs in CI",
+   "result": "FAIL",
+   "actual": "type check and tests only"
+  },
+  {
+   "id": "EN-04",
+   "tier": "S",
+   "desc": "the database schema carries a version number, so an upgrade knows where it starts",
+   "result": "FAIL",
+   "actual": "columns are added when missing, no version"
+  },
+  {
+   "id": "EN-05",
+   "tier": "C",
+   "desc": "no backend source file is longer than 800 lines",
+   "result": "FAIL",
+   "actual": "[('whatsapp.py', 934), ('jobs.py', 810)]"
+  },
+  {
+   "id": "EN-06",
+   "tier": "S",
+   "desc": "browser end-to-end tests cover at least five user flows",
+   "result": "FAIL",
+   "actual": "1 test(s)"
+  },
+  {
+   "id": "EN-07",
+   "tier": "S",
+   "desc": "the installer is run automatically, not only syntax-checked (a CI job or container run executes install.sh)",
+   "result": "FAIL",
+   "actual": "CI only runs bash -n on it"
+  },
+  {
+   "id": "EN-08",
+   "tier": "M",
+   "desc": "install.sh and update.sh have no shell syntax errors",
+   "result": "PASS",
+   "actual": "bash -n"
+  },
+  {
+   "id": "EN-09",
+   "tier": "M",
+   "desc": "dependencies are locked and CI installs from the lockfiles",
+   "result": "PASS",
+   "actual": "uv.lock + package-lock.json"
+  },
+  {
+   "id": "EN-10",
+   "tier": "S",
+   "desc": "dependency advisories are checked on a schedule or by a bot, not only when someone pushes",
+   "result": "FAIL",
+   "actual": "only on push"
+  },
+  {
+   "id": "EN-11",
+   "tier": "C",
+   "desc": "backend tests run under a standard runner (pytest)",
+   "result": "FAIL",
+   "actual": "0 test file(s)"
+  },
+  {
+   "id": "EN-12",
+   "tier": "S",
+   "desc": "CI fails when the API guide and the routes drift apart",
+   "result": "PASS",
+   "actual": "check_api_docs.py in ci.yml"
+  }
+ ],
+ "weighted": 57.1
+}

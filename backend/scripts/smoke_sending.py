@@ -259,7 +259,7 @@ except Exception as e:  # noqa: BLE001
 
 
 # 11. phase 2: do-not-message list, fixed audience, daily cap
-from app.models import OptOut, AttemptStatus
+from app.models import OptOut
 from app.settings import settings as _settings
 
 

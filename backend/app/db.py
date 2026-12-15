@@ -21,6 +21,11 @@ engine = create_engine(
     # An error message must not carry the data of the statement (names, numbers,
     # message text) into the log.
     hide_parameters=True,
+    # A burst of parallel requests (several agents, the website polling) must not run out of connections:
+    # up to 40 at once, and a wait that gives up after 10 s answers 503, not after 30 s as a crash.
+    pool_size=10,
+    max_overflow=30,
+    pool_timeout=10,
 )
 
 
@@ -50,15 +55,36 @@ def private_files() -> None:
             pass
 
 
+# The database layout this code expects. Raise it by one whenever a migration step is added below.
+# Stored in SQLite's own `user_version`, so an upgrade knows where it starts and a release that
+# is older than the database refuses to run instead of quietly damaging newer data.
+SCHEMA_VERSION = 1
+
+
+def _schema_version() -> int:
+    with engine.begin() as conn:
+        return int(conn.execute(text("PRAGMA user_version")).scalar() or 0)
+
+
 def init_db() -> None:
     from app import models  # noqa: F401 — ensure models are registered
 
+    found = _schema_version()
+    if found > SCHEMA_VERSION:
+        raise RuntimeError(
+            f"this database has layout version {found} but this release only knows up to {SCHEMA_VERSION}. "
+            "It was written by a newer Watify. Update the app; do not start an older one on it."
+        )
     _retire_old_api_key_table()
     SQLModel.metadata.create_all(engine)
     private_files()
     _add_missing_columns()
     _add_unique_indexes()
     _backfill_history()
+    if found != SCHEMA_VERSION:
+        with engine.begin() as conn:
+            conn.execute(text(f"PRAGMA user_version = {int(SCHEMA_VERSION)}"))
+        log.info("database layout version %s -> %s", found, SCHEMA_VERSION)
 
 
 def _retire_old_api_key_table() -> None:

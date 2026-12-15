@@ -15,3 +15,14 @@ dependencies = [
     "uvicorn[standard]>=0.47.0",
     "wars>=0.1.4",
 ]
+
+[tool.ruff]
+line-length = 140
+
+[tool.ruff.lint]
+# Correctness only: syntax errors, unused or undefined names, likely bugs. No style rules.
+select = ["E9", "F", "B"]
+# B008 FastAPI's Depends() in defaults; B904 HTTPException raised inside except; B007 unused loop variable;
+# B023 closures in sender.py are called inside the same loop pass, never later.
+ignore = ["B008", "B904", "B007", "B023"]
+

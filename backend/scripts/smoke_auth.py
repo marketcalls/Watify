@@ -25,14 +25,12 @@ from app.auth_repo import (  # noqa: E402
     count_users,
     create_admin,
     get_singleton,
-    get_user,
     rotate_refresh_secret,
     touch_last_login,
     update_credentials,
     verify_credentials,
 )
 from app.db import engine, init_db  # noqa: E402
-from app.models import User  # noqa: E402
 
 
 def main() -> int:
