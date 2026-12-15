@@ -3,7 +3,52 @@
 Branch `auth_eval_loop`. Eval: `evals/engineering/engineering_eval.py` (runner `run_engineering_eval.sh old|new`), results `engineering_baseline.json` and `engineering_after.json`.
 Same method as the earlier loops: weighted checks (Must 3, Should 2, Could 1; PASS 1, PARTIAL 0.5, FAIL 0), a baseline run against the committed code (`git archive f1f8e7d`, the commit before this loop), fixes, a re-run, a per-check diff, then the full regression.
 
-## 1. Result
+## 0. Final status (2026-12-15, after the compliance, API contract and send guard loops)
+
+This report was written on 2026-12-14. Three later loops closed most of its open items, so the numbers below supersede the older ones in sections 1 to 10 (those are kept as the record of that day and marked where they changed).
+
+| Measure | 2026-12-14 | **Final** |
+|---|---|---|
+| Engineering eval (`engineering_eval.py`) | 20/25 original checks, 86%; 33/38 with guards | **40 / 42 checks pass, 96%, no Must failing** (25 original checks + 17 lessons guards LS-01 to LS-17) |
+| Still failing | EN-01, EN-05, EN-06, EN-07, EN-11 | **EN-01 and EN-07 only**, both need CI or a real Linux host and were left out on purpose |
+| Fit scoreboard (2026-12-11 aspects, `scorecard.py`) | 100 / 100 / 94 / 75 / 50 / 36% | **100% in all six aspects** |
+| Compliance suite (STOP/START, consent, alerts) | not built | **28/28** (baseline 9/28, 35%) |
+| API contract suite | not built | **12/12** (baseline 3/12, 19%) |
+| Send guard suite | not built | **9/9** (baseline 6/9, 56%) |
+| pytest | none | **39 passed**, run in CI |
+| Browser end-to-end (Playwright) | 1 spec | **7 tests**, 6 flows (register, sign-in, redirects, group and contact, scheduled send, profile and keys) |
+| UX browser suite on the final frontend | 27/27 before the last changes | **27/27** (25/27 first run caught a real overflow, fixed) |
+
+**Final regression (latest full run of `evals/run_regression.sh`, throwaway servers):** smoke_sending 22/22, smoke_phone_time pass, smoke_auth pass, wa_health 21/21, restart 15/15, compliance 28/28, pytest 39, api_contract 12/12, send_guard 9/9, check_api_docs match, tsc clean, vitest 35/35, agent_api 61/61, agent_send 36/36, history 23/23, status_resend 36/36, hardening 47/47, security 36/36, production_readiness 29/29, robustness 25/25, performance 20/20, privacy 19/19, e2e 7 passed, fit 23 pass / 0 fail, engineering 40/42. `ruff` clean, `biome lint` 0 errors (4 known warnings), `pip-audit` on the production requirements: no known vulnerabilities.
+
+**What changed since the sections below were written**
+
+| Item | Then | Now |
+|---|---|---|
+| C-01 STOP reply | not built | **done**: STOP adds the sender to the do-not-message list, START removes only `stop_reply` entries (compliance 28/28) |
+| C-03 consent | not built | **done**: consent source, time and note per contact; optional `WATIFY_REQUIRE_CONSENT` skips people with no record (`no_consent`) |
+| C-04 alert outside the app | partly | **done**: alert webhook (`WATIFY_ALERT_WEBHOOK_URL`) for link lost, restored, re-link needed, job awaiting approval, job finished; counts only, no phone numbers or text |
+| API-01 three error shapes | open | **fixed**: one envelope `{error, detail, request_id}` on every error |
+| API-02 statuses missing from OpenAPI | open | **fixed**: `ApiError` declared on every operation; the document is readable with any valid key |
+| SE-02 website double submit | partly | **fixed**: a repeat of the same send within 20 s (`WATIFY_DUPLICATE_SEND_WINDOW_S`) returns the first job |
+| SE-07 delay floor | fixed for keys | **verified with a real key** in the fit eval |
+| PF-03 200 mixed requests | p95 1.75 s | **p95 167 ms**: the group list now uses one grouped query instead of two per group |
+| EN-05 file size | whatsapp.py 934, jobs.py 809 lines | **fixed**: split into `wa_wars.py`, `wa_prefs.py`, `wa_types.py`, `job_views.py` (781 and 630 lines) |
+| EN-06 end-to-end depth | 1 spec | **fixed**: 6 flows |
+| EN-11 pytest | none | **fixed**: 39 tests, CI step added |
+| Python advisories | not scanned | **scanned**: none known |
+| UX suite on final frontend | not re-run | **re-run, 27/27** |
+| Live database layout version | would be stamped on next restart | **done**: the live app was restarted on this code and the new consent columns migrated |
+
+**Real-world check (2026-12-15).** One real message was sent from the live app to the owner's own number. The job finished, the recipient is marked `sent` with a WhatsApp message id and no error. The linked account and the target number are the same, so the message appeared in the "Message yourself" chat, not as a notification. Delivery to a different phone, a STOP/START reply from another number and an alert webhook receiver were **not** tested.
+
+**Still open**
+- **EN-01** audit suites in CI (the runners need a Linux fallback first). **EN-07** run the installer on a real Linux host or container.
+- Real delivery to a second phone, real incoming STOP/START replies, a real webhook receiver.
+- Load above the performance loop's data size; Safari and Firefox.
+- The checks are written by the same author as the code. The scores show that known problems are closed, not that none remain.
+
+## 1. Result (2026-12-14, original)
 
 | | Baseline | After |
 |---|---|---|
@@ -25,17 +70,20 @@ Bands: 90+ production-ready, 75 to 89 near, 50 to 74 needs work, under 50 not re
 | Time zones and phone numbers | tzphone (37) | 14 / 37 | **100%** | none |
 | Delivery truth, resend | status_resend (36) | 24% | **100%** | none |
 | Restart safety | restart (15) | 6 / 15 | **100%** | none |
-| WhatsApp link health | wa_health (21) | 14% | **100%** | no alert outside the app (email or message) |
+| WhatsApp link health | wa_health (21), compliance (28) | 14% | **100%** | none (alert webhook added 12-15) |
 | Send history | history (23) | 22% | **100%** | none |
 | Agent API | agent_api (61), agent_send (36) | new | **100%** | none |
-| Hardening | hardening (47) | 43% | **100%** | Python advisories not scanned |
+| Hardening | hardening (47) | 43% | **100%** | none (pip-audit clean 12-15) |
 | Security leftovers | security (36) | 86% | **100%** | none |
 | Production readiness | production_readiness (29) | 16% | **100%** | installer never executed |
 | Robustness | robustness (25) | 72% | **100%** | none |
 | Performance | performance (20) | 55% | **100%** | see PF-03 below |
 | Privacy at rest | privacy (19) | 28% | **100%** | none |
-| UX, accessibility, mobile | ux (27) | 43% | **100%** | re-run on the final frontend |
-| **Engineering (this loop)** | engineering (25) | **57%** | **86%** | 5 open (section 5) |
+| UX, accessibility, mobile | ux (27) | 43% | **100%** | none (re-run 12-15: 27/27) |
+| **Engineering (this loop)** | engineering (42) | **57%** | **96%** | EN-01, EN-07 (final status above) |
+| Compliance | compliance (28) | 35% | **100%** | none |
+| API contract | api_contract (12) | 19% | **100%** | none |
+| Send guard | send_guard (9) | 56% | **100%** | none |
 
 ### The 2026-12-11 "fit" scoreboard, re-scored
 
@@ -45,16 +93,16 @@ Bands: 90+ production-ready, 75 to 89 near, 50 to 74 needs work, under 50 not re
 |---|---|---|---|---|
 | Data integrity | 56% | **100%** | production-ready | none |
 | User experience | 27% | **100%** | production-ready | none |
-| Sending behaviour | 64% | **94%** | needs work (capped) | SE-02 (website double-submit, see below) |
-| Performance | 50% | **75%** | near | none |
-| Messaging compliance | 8% | **50%** | needs work | C-01 (no automatic STOP), C-04 (no alert outside the app) |
-| API quality | 27% | **36%** | not ready | none (Should-level gaps) |
+| Sending behaviour | 64% | **100%** | production-ready | none (updated 12-15) |
+| Performance | 50% | **100%** | production-ready | none (PF-03 p95 167 ms) |
+| Messaging compliance | 8% | **100%** | production-ready | none (STOP, consent, alerts built 12-15) |
+| API quality | 27% | **100%** | production-ready | none (one error envelope, OpenAPI errors declared 12-15) |
 
 The other rows of the old scoreboard are covered by the suites above: authentication 100% (18/18), security (hardening 47/47 and security 36/36), production-grade (29/29, but see EN-01 and EN-11), robustness (25/25, restart 15/15). **Functional correctness (stage A, 27% then) was not re-run as a whole**: the 83-check requirements probe predates the key and approval design. Its Must-fails were closed by the loops listed in the table below; the feature gaps (tags, several groups in one campaign, `{name}` personalisation, attachments, reminder series, webhooks) are still not built.
 
 ### Was everything in the 2026-12-11 report fixed?
 
-Mostly. Of the 23 checks in that report's tables, **18 pass on the raw run and 19 once SE-07 is read for the bot path** (SE-02 counts half). Three are still genuinely open (API-01, API-02, PF-03), and the compliance and feature gaps below remain. Item by item:
+As of 2026-12-14 mostly; the rows marked 12-15 were closed afterwards. Of the 23 checks in that report's tables, **18 pass on the raw run and 19 once SE-07 is read for the bot path** (SE-02 counts half). Three are still genuinely open (API-01, API-02, PF-03), and the compliance and feature gaps below remain. Item by item:
 
 | ID | What the report found | Today | Evidence |
 |---|---|---|---|
@@ -63,21 +111,21 @@ Mostly. Of the 23 checks in that report's tables, **18 pass on the raw run and 1
 | DI-03 | 40 parallel adds stored 34 | **fixed** | fit_eval: exactly 20 stored, no 5xx |
 | DI-04 | times without a zone | **fixed** | every time ends in `Z` |
 | DI-07 | integrity check | **PASS** (1 expected note: a deleted group's jobs keep a negative group id on purpose) | fit_eval (updated) |
-| API-01 | three error shapes | **open** (Should) | 404 and 409 carry `error`, `detail`, `request_id`; 422 has `detail` and `request_id` only |
-| API-02 | statuses missing from the OpenAPI document | **open** (Should) | 11 of 38 operations return a 404 the schema does not list |
+| API-01 | three error shapes | **fixed 12-15** (was open) | 404 and 409 carry `error`, `detail`, `request_id`; 422 has `detail` and `request_id` only |
+| API-02 | statuses missing from the OpenAPI document | **fixed 12-15** (was open) | 11 of 38 operations return a 404 the schema does not list |
 | API-03 | no paging | **fixed** | `?limit=1` returns 1 row |
 | SE-02 | identical send twice makes two jobs | **partly**: bots are protected (Idempotency-Key required, a retry returns the same job: agent_send 36/36); the website sends no key, so a double submit there is guarded only by the confirm dialog and the busy flag | fit_eval raw FAIL, scored PARTIAL |
 | SE-07 | 1-second gap accepted | **fixed for keys** (`delay_too_short`: agent_api 61/61); the website owner can still choose any delay, by design | fit_eval raw FAIL, scored PASS for the bot path |
-| PF-03 | 200 mixed requests, p95 under 1 s | **open (Should)**: p95 about 1.75 s (it was 1.17 s then) at roughly 20 requests per second on this PC, with the live app also running | throughput limit, not errors |
+| PF-03 | 200 mixed requests, p95 under 1 s | **fixed 12-15** (p95 167 ms). On 12-14 it was open: p95 about 1.75 s (it was 1.17 s then) at roughly 20 requests per second on this PC, with the live app also running | throughput limit, not errors |
 | PF-04 | 1,000 jobs list time | **fixed** by batched counts, indexes and paging; the fit eval can no longer seed 1,000 jobs through the API (rate limits), the performance loop measures it | performance 20/20 |
 | UX-01 to UX-07 | wrong time on History, no country-code message, unlabelled fields, 0 / 0 progress, button overflow | **all fixed**; phone layout (UX-08) checked at 360, 768, 1280 | ux 27/27, tzphone 37/37 |
 | F-02, F-05, F-06 | one failure blocked later sends; late jobs lost; interrupted jobs stuck | **fixed** | wa_health 21/21, restart 15/15, status_resend 36/36 |
 | Dependencies | critical Next.js advisory | **fixed** | `npm audit` 0; Python not scanned |
 | CI / tests | no backend tests or CI | **partly**: CI exists and now lints; it runs 5 smoke scripts, not the 14 audit suites, and there is no pytest | EN-01, EN-11 |
-| C-01 | a STOP reply is honoured | **not built**: replies are not read; the do-not-message list is filled by hand or by a key with `optout:write` | docs/API.md section on replies |
+| C-01 | a STOP reply is honoured | **built 12-15** (was: not built): replies are not read; the do-not-message list is filled by hand or by a key with `optout:write` | docs/API.md section on replies |
 | C-02 | daily cap | **fixed** (`daily_cap` refuses the send) | agent loops |
-| C-03 | consent recorded | **not built** | |
-| C-04 | told when the link drops | **partly**: detected, banner, `/api/health`, auto-recovery; no email or message alert | wa_health 21/21 |
+| C-03 | consent recorded | **built 12-15** (was: not built) | compliance 28/28 |
+| C-04 | told when the link drops | **built 12-15** (alert webhook). On 12-14 it was partly: detected, banner, `/api/health`, auto-recovery; no email or message alert | wa_health 21/21 |
 
 **New findings from this re-run (not in the 2026-12-11 report):**
 
@@ -165,7 +213,7 @@ Lesson for the method: an eval has to include the browser's rules (CORS, cookies
 4. **Dependabot** (`.github/dependabot.yml`): weekly update pull requests for the backend (uv), the frontend (npm) and the CI actions.
 5. **Connection pool and 503 for pool timeouts** (`backend/app/db.py`, `main.py`), found while re-running the 2026-12-11 fit checks (see 1b). A burst of parallel requests no longer ends in a `500`.
 
-## 5. Still open (improvement backlog, in order of value)
+## 5. Still open on 2026-12-14 (backlog at the time; only items 1 and 2 remain, see section 0)
 
 | # | Item | Why it matters | Effort |
 |---|---|---|---|
@@ -185,7 +233,7 @@ Lesson for the method: an eval has to include the browser's rules (CORS, cookies
 | `bash -n install.sh update.sh` | no syntax errors |
 | README references (`install/install.sh`, `install/update.sh`) | exist |
 | Production CORS | not needed: installer proxies `/api` through nginx on the same origin, and `WATIFY_CORS_ORIGIN` is set to the site's own domain |
-| Python dependency advisories | **not checked**: `pip-audit` is not installed here and I did not install a new tool without being asked. The new Dependabot config will watch the backend lock-file. |
+| Python dependency advisories | **not checked on 12-14 (scanned 12-15: none known)**: `pip-audit` is not installed here and I did not install a new tool without being asked. The new Dependabot config will watch the backend lock-file. |
 
 ## 7. Validation of the eval loop itself
 
@@ -205,7 +253,7 @@ All run on the final code (after the CORS, schema-version, lint and connection-p
 | Suite | Result | Suite | Result |
 |---|---|---|---|
 | smoke_sending | 22/22 | privacy | 19/19 |
-| smoke_phone_time | pass | engineering (this loop) | 20/25, 86% (was 57%) |
+| smoke_phone_time | pass | engineering (this loop) | 20/25 then; 40/42, 96% final |
 | wa_health | 21/21 | auth | 18/18 (5 retired, see 1b) |
 | restart | 15/15 | time zones and phones | 37/37 |
 | agent_api | 61/61 | fit (2026-12-11) | 18/23 raw, rescored in section 1b |
@@ -218,18 +266,17 @@ All run on the final code (after the CORS, schema-version, lint and connection-p
 | robustness | 25/25 | `npm audit --omit=dev` | 0 vulnerabilities |
 | performance | 20/20 | | |
 
-The UX/accessibility suite (27/27) was last run before the final three frontend changes (route guard, button types, server-down panel). The server-down panel was checked in a browser; the full suite has not been re-run on the final frontend.
+The UX/accessibility suite was re-run on the final frontend on 2026-12-15: 27/27 (see section 0). The tables above are the 2026-12-14 run.
 
 ## 9. Not validated
 
 - The installer (`install.sh`, `update.sh`), systemd units, nginx and certificate setup on a real Linux host.
-- Real WhatsApp delivery to a phone (all evals use a fake WhatsApp layer, by design).
+- Real WhatsApp delivery to a phone (all evals use a fake WhatsApp layer, by design). One real send to the owner's own number was done on 12-15 (section 0).
 - Load beyond the performance loop's data size; very large histories.
-- Python dependency advisories (section 6).
 - Cross-browser: Chrome only. Safari and Firefox were not tried.
 
 ## 10. Decisions for you
 
 1. Should I run the installer in a Linux container next (backlog item 1)? It is the largest remaining risk for a non-technical install.
 2. Should the audit suites go into CI (backlog item 2)? It needs a small portability change in the eval runners first.
-3. Your live backend will stamp its database with layout version 1 the first time it restarts on this code. After that, an older release will refuse to start on that database, which is the intent.
+3. Done: the live backend was restarted on this code and its database is stamped. An older release will now refuse to start on it, which is the intent.
