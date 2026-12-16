@@ -13,6 +13,16 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+# These scripts create and delete rows (a user, a group, a session blob). They must never run on the real
+# backend/app.db, so point the app at a throwaway folder before anything from `app` is imported.
+import os  # noqa: E402
+import tempfile  # noqa: E402
+
+_TMP = tempfile.mkdtemp(prefix="watify_smoke_")
+os.environ["WATIFY_APP_DB"] = os.path.join(_TMP, "app.db")
+os.environ["WATIFY_WHATSAPP_DB"] = os.path.join(_TMP, "wa.db")
+os.environ["WATIFY_LOG_FILE"] = os.path.join(_TMP, "log.txt")
+
 from sqlmodel import Session  # noqa: E402
 
 from app.auth_crypto import (  # noqa: E402

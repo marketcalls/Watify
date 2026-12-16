@@ -326,6 +326,15 @@ rec("LS-11", "S", "[privacy loop] evals that start a server blank WATIFY_SESSION
 noreadme = [a for a in AREAS if not os.path.exists(os.path.join(EV, a, "README.md"))]
 rec("LS-12", "C", "[all loops] every eval area has a runner or a usage line in its header (so it can be re-run in one command)", not miss, miss or "all areas re-runnable")
 rec("LS-13", "C", "[all loops] every eval area has a README (what it checks, how to run it, which files hold the results)", not noreadme, noreadme or "all have one")
+# LS-18: a script that imports the app and is run by hand or by the regression must not touch the real app.db.
+import glob
+_unsafe = []
+for _f in sorted(glob.glob(os.path.join(REPO, "backend", "scripts", "*.py"))):
+    _name = os.path.basename(_f)
+    _t = open(_f, encoding="utf-8", errors="ignore").read()
+    if _name != "pair.py" and re.search(r"from app\.db import|from app import db|import app\.db", _t) and "WATIFY_APP_DB" not in _t:
+        _unsafe.append(_name)
+rec("LS-18", "M", "[incident 12-16] every backend script that imports the app points it at a throwaway database first (smoke_auth had deleted the real owner account)", not _unsafe, _unsafe or "all set a temp WATIFY_APP_DB (pair.py is the one intended live tool)")
 
 for p in procs:
     if p.poll() is None:
