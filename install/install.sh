@@ -199,6 +199,8 @@ if [ -f "$OLD_ENV" ]; then
     SESSION_KEY=$(awk -F= '/^WATIFY_SESSION_ENCRYPTION_KEY=/{sub(/^WATIFY_SESSION_ENCRYPTION_KEY=/, ""); print}' "$OLD_ENV" || true)
     OWNER_PHONE=$(awk -F= '/^WATIFY_OWNER_PHONE=/{sub(/^WATIFY_OWNER_PHONE=/, ""); print}' "$OLD_ENV" || true)
 fi
+# The app can make this file itself on its first start (backend/app/bootstrap_env.py). The installer still
+# writes it here because a server needs the site address, the log folder and a locked-down mode.
 gen_hex() { openssl rand -hex 32; }
 gen_fernet() {
     python3 - <<'PY'

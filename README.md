@@ -33,7 +33,8 @@ cd Watify
 
 # Backend
 cd backend
-cp .env.example .env       # optional; defaults work for local dev
+# backend/.env is created for you on the first start, with a fresh app secret and
+# session encryption key. (Copy .env.example by hand only if you want to edit it first.)
 uv sync
 cd ..
 
@@ -44,12 +45,7 @@ npm install --no-audit --no-fund
 cd ..
 ```
 
-Local dev runs fine without `WATIFY_APP_SECRET` (auth endpoints return `503 auth_not_configured`). Set it once you want to claim a user and use the full UI:
-```bash
-# In backend/.env
-WATIFY_APP_SECRET=<64 hex chars from `openssl rand -hex 32`>
-WATIFY_SESSION_ENCRYPTION_KEY=<44-char Fernet key>   # optional but recommended
-```
+The first start creates `backend/.env` from `.env.example` and fills in `WATIFY_APP_SECRET` and `WATIFY_SESSION_ENCRYPTION_KEY` for you, so sign-in and the encrypted WhatsApp session work straight away. An existing `.env` is never changed. Keep a copy of the file: backups do not include it, and a lost session key means scanning the WhatsApp QR code again. To manage the values yourself, put them in `backend/.env` or the environment first, or set `WATIFY_AUTO_ENV=0`.
 Generate the Fernet key with `uv run python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"`.
 
 ## Run

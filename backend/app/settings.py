@@ -11,8 +11,13 @@ from pathlib import Path
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from app.bootstrap_env import ensure_env
+
 _BACKEND_DIR = Path(__file__).resolve().parent.parent
 
+
+# First start: make backend/.env (with fresh secrets) if it is missing. Must run before Settings() reads it.
+ensure_env()
 
 MIN_SECRET_LENGTH = 32
 # Set when WATIFY_APP_SECRET was given but is too short, so startup can say so.

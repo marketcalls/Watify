@@ -66,6 +66,14 @@ async def lifespan(app: FastAPI):
             "return 503 auth_not_configured. Run install/install.sh or generate "
             "manually: `openssl rand -hex 32`."
         )
+    from app import bootstrap_env
+
+    if bootstrap_env.CREATED_PATH is not None:
+        log.info(
+            "first start: created %s with a new app secret and session encryption key. Keep a copy of this "
+            "file somewhere safe; backups do not include it.",
+            bootstrap_env.CREATED_PATH.name,
+        )
     if not settings.session_encryption_key:
         log.warning(
             "WATIFY_SESSION_ENCRYPTION_KEY is not set: the linked WhatsApp session is kept as a plain file "
