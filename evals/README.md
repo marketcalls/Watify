@@ -36,6 +36,25 @@ Each folder is one area that was measured in an eval loop: baseline against the 
 
 Some areas take their arguments from the runner's header comment (`SCRATCH_DIR`, `BACKEND_DIR`, a base commit). Run from a Git Bash shell on Windows.
 
+## When to run what
+
+| When | Run | Time |
+|---|---|---|
+| While building a feature | that area's eval: `bash evals/<area>/run_<area>_eval.sh new OUT.json` | 1 to 3 minutes |
+| Before a commit | `bash evals/run_regression.sh --fast` (3 smoke scripts, pytest, API-docs check, tsc, vitest) | about 1 minute |
+| Before a release, or after changing shared code (`main.py`, `db.py`, `sender.py`, auth, the error format) | `bash evals/run_regression.sh` (every area, with browser tests) | about 25 minutes |
+| Starting a new feature | write its eval first, take a baseline with `old`, build, re-run with `new` | |
+
+Why both: an area run points straight at the cause, but only the full run shows that a change in one place broke another (the double-send guard broke an `agent_send` check; the group-list change hit the fit eval). Keep the full run as one command so nothing is forgotten.
+
+## Adding a new area
+
+1. Make `evals/<area>/` with `<area>_eval.py`, `run_<area>_eval.sh` (accepting `old|new OUT.json`), and a `README.md`.
+2. Take a baseline with `old`; save it as `<area>_baseline.json`. After the fixes save `<area>_after.json`.
+3. Add a line for it to `evals/run_regression.sh` and a row to the table above.
+4. Write the report in `docs/audit/loops/` and link it from `docs/audit/README.md`. The method and the report headings are in `docs/audit/EVAL_LOOP.md`.
+5. The engineering eval checks that every area can be re-run in one command and has a README (LS-12, LS-13).
+
 ## Rules every eval follows
 
 - Throwaway backends only: temporary folders, ports 187xx to 189xx, 127.0.0.1, fake WhatsApp layer.

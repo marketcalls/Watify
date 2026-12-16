@@ -1,6 +1,6 @@
 # Watify audit reports
 
-Start with the summary, then open the loop for the area you care about. The scripts and raw results behind each loop are in `evals/<area>/` (see `evals/README.md`).
+New here? Read [How an eval loop works](EVAL_LOOP.md) first (scoring, steps, what a report contains, how to add a feature). Then start with the summary and open the loop for the area you care about. The scripts and raw results behind each loop are in `evals/<area>/` (see `evals/README.md`).
 
 - [Validation summary, all loops in one view](watify-validation-summary-2026-12-14.md)
 

@@ -1,8 +1,13 @@
 #!/usr/bin/env bash
-# Runs every eval area on the working tree and prints one result line per suite. About 25 minutes.
-# usage: bash evals/run_regression.sh [OUT_DIR]      (OUT_DIR default: evals/reports/runs/regression-<time>)
+# Runs the eval areas on the working tree and prints one result line per suite.
+#   bash evals/run_regression.sh [--fast] [OUT_DIR]
+#     (no flag)  every area, about 25 minutes. Run before a release and after changing shared code.
+#     --fast     only the quick checks: three smoke scripts, pytest, the API-docs check, tsc and vitest. Run before a commit (about 1 minute).
+#   OUT_DIR default: evals/reports/runs/regression-<time>
 # Everything runs on throwaway servers and temp databases; the live app on 3000 and 8000 is not touched.
+# See evals/README.md ("When to run what") and docs/audit/EVAL_LOOP.md.
 set -u
+FAST=0; [ "${1:-}" = "--fast" ] && { FAST=1; shift; }
 REPO="$(cd "$(dirname "$0")/.." && pwd)"; E="$REPO/evals"
 OUT="${1:-$E/reports/runs/regression-$(date +%Y%m%d-%H%M%S)}"; mkdir -p "$OUT"; T="$(cygpath -m "$OUT" 2>/dev/null || echo "$OUT")"
 P="$REPO/backend/.venv/Scripts/python.exe"; [ -x "$P" ] || P="$REPO/backend/.venv/bin/python"
@@ -12,16 +17,18 @@ cd "$REPO/backend"
 line smoke_sending "$("$P" -X utf8 scripts/smoke_sending.py 2>&1)"
 line smoke_phone_time "$("$P" -X utf8 scripts/smoke_phone_time.py 2>&1)"
 line smoke_auth "$("$P" -X utf8 scripts/smoke_auth.py 2>&1)"
-line wa_health "$("$P" -X utf8 "$E/wa_health/wa_health_eval.py" 2>&1)"
-line restart "$("$P" -X utf8 "$E/restart/restart_eval.py" "$T/restart.json" 2>&1)"
-line compliance "$(bash "$E/compliance/run_compliance_eval.sh" new "$T/compliance.json" 2>&1)"
 line pytest "$("$P" -X utf8 -m pytest -q 2>&1 | tail -1)"
-line api_contract "$(bash "$E/api_contract/run_api_contract_eval.sh" new "$T/api_contract.json" 2>&1 | grep -E "pass, weighted")"
-line send_guard "$(bash "$E/send_guard/run_send_guard_eval.sh" new "$T/send_guard.json" 2>&1 | grep -E "pass, weighted")"
 line check_api_docs "$("$P" -X utf8 scripts/check_api_docs.py 2>&1)"
 cd "$REPO/frontend"
 line tsc "$(npx tsc --noEmit 2>&1 | tail -3; echo "tsc exit done")"
 line vitest "$(npx vitest run 2>&1 | grep -E "Tests ")"
+if [ "$FAST" = 1 ]; then echo "DONE, fast mode only (results in $OUT). Run without --fast before a release."; exit 0; fi
+cd "$REPO/backend"
+line wa_health "$("$P" -X utf8 "$E/wa_health/wa_health_eval.py" 2>&1)"
+line restart "$("$P" -X utf8 "$E/restart/restart_eval.py" "$T/restart.json" 2>&1)"
+line compliance "$(bash "$E/compliance/run_compliance_eval.sh" new "$T/compliance.json" 2>&1)"
+line api_contract "$(bash "$E/api_contract/run_api_contract_eval.sh" new "$T/api_contract.json" 2>&1 | grep -E "pass, weighted")"
+line send_guard "$(bash "$E/send_guard/run_send_guard_eval.sh" new "$T/send_guard.json" 2>&1 | grep -E "pass, weighted")"
 cd "$REPO"
 line agent_api "$(bash "$E/agent_api/run_agent_api_eval.sh" "$T/agent_api.json" 2>&1 | grep SUMMARY)"
 line agent_send "$(bash "$E/agent_send/run_agent_send_eval.sh" "$T/agent_send.json" 2>&1 | grep -E "SUMMARY|pass")"
