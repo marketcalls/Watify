@@ -1,0 +1,35 @@
+NOT-TESTED G-01 X-API-Key header accepted | exp=200 on /api/groups with WATIFY_API_KEY act=see below 
+PASS     G-01 API key (header or bearer) accepted | exp=200 act=X-API-Key=200 Bearer=200 WATIFY_API_KEY is generated and compared in identity.py but no middleware uses it ('for future programmatic clients')
+NOT-TESTED G-02 login -> refresh -> call | exp=all 2xx act= 
+PARTIAL  G-02 login, refresh, call all succeed | exp=200/200/200 act=200/200/200 access Max-Age=['900']s works, but the bot must store cookies, send X-Requested-With on every write, re-login within login 5/min, and refresh every 15 min
+PARTIAL  G-03 all error bodies carry an `error` code | exp=all True act={'422 body': False, '404': True, '409': True, '401': True, '403': True} validation (422) errors use FastAPI's list shape without `error`: ['detail']
+PASS     G-04 OpenAPI lists operations with schemas | exp=>= 15 operations act=25 operations useful for tool generation; but /openapi.json is served without login (earlier report F-09)
+FAIL     G-05 webhook/event endpoint exists | exp=present act=none polling only
+PARTIAL  G-06 429 carries Retry-After matching real reset | exp=Retry-After + X-RateLimit-* act={'retry-after': '60'} Retry-After is a fixed 60 and no X-RateLimit headers are sent
+PARTIAL  A-01 300 contacts in one group | exp=300 act=300 contacts, 15/15 bulk calls ok in 0.9s only works because this instance sets WATIFY_GROUP_MAX_CONTACTS=300; default and README say 20; bulk is fixed at 20 rows/request
+PASS     A-02 301st refused | exp=409 group_full act=409 {'error': 'group_full', 'max': 300} 
+FAIL     A-03 contact schema has tags/segment fields | exp=present act=['name', 'phone'] contact = name + phone only; segmentation means one group per segment
+FAIL     A-04 send accepts a list of groups | exp=group_ids list act=['group_id', 'max_delay_s', 'message', 'min_delay_s', 'schedule'] `group_id` is a single integer; a person in two groups is messaged twice
+PASS     A-05 numbers without country code refused | exp=422 act=422 inserted=0 event sign-up sheets usually hold 10-digit Indian numbers; they are accepted, then fail at WhatsApp (earlier report F-03)
+PASS     M-01 message stored byte-for-byte | exp=identical act=identical 
+FAIL     M-02 placeholder fields in send schema | exp=personalisation field act=['group_id', 'max_delay_s', 'message', 'min_delay_s', 'schedule'] message text is sent as written; '{name}' would reach every student literally
+FAIL     M-03 image or document field in send schema | exp=present act=none in schema text only; wars supports images and documents but Watify never calls them
+PASS     S-01 naive local time handled as IST (or refused) | exp=refused with a message naming the missing zone act=naive 19:00 refused (422) naming the zone problem: True 
+PASS     S-02 19:00+05:30 stored as 13:30 UTC | exp=13:30Z act=2026-12-14T13:30:00Z response has no zone marker (naive string), so readers must assume UTC
+FAIL     S-03 recurring or offset-series field | exp=present act=['group_id', 'max_delay_s', 'message', 'min_delay_s', 'schedule'] one-time only; a series means creating each job by hand, and each job counts against 5/min
+FAIL     S-04 idempotency key or duplicate refusal | exp=second call refused / same job act=201 id=4 / 201 id=5 identical payload creates two jobs; a bot that times out and retries sends the promotion twice
+PASS     S-05 400 days ahead accepted | exp=201 act=201 
+PARTIAL  S-06 time to send (computed) | exp=known to the operator act=20 people 5.5 min, 100 27.5 min, 300 82.5 min at default 3-30 s; at 3-3 s: 15.0 min for 300 computed from the code's uniform(min,max) delay; a 300-person batch needs ~80 min, so late reminders must start well before the event
+FAIL     D-01 delivery states | exp=queued,sent,delivered,read,failed act=['pending', 'sent', 'failed'] only pending/sent/failed; 'sent' is recorded when queued, not when WhatsApp accepts (earlier report F-01)
+FAIL     D-02 query parameters on /api/jobs | exp=filters + paging act=none returns every job in one response
+FAIL     D-03 GET /api/jobs latency with 2,000 jobs | exp=< 1 s act=2.87 s median, 0.69 MB, 2006 rows 4 count queries per job (N+1) and no paging; cost grows with every campaign ever sent
+PASS     D-04 job detail lists each recipient's status | exp=per-attempt list act=yes: /api/jobs/{id} attempts[] phones are masked in the detail view; names remain
+FAIL     D-05 report or export endpoint | exp=present act=none only list + detail; summaries and CSV would have to be built by the bot
+FAIL     D-06 job still readable after group delete | exp=200 act=404 deleting a group erases its whole send history; reports built later would have gaps
+FAIL     C-01 inbound messages stored or acted on | exp=opt-out handling act=on_message only learns the owner's number (whatsapp.py:458-484) replies are dropped; the message text above promises an opt-out nothing honours
+FAIL     C-02 enforced daily cap | exp=refuses > N / 24 h act=100/24 h is a dashboard banner only (SoftCapBanner.tsx); API caps job creation at 5/min a 300-person batch is sent without any warning at send time; limit is per job-creation, not per message
+FAIL     C-03 contact has consent fields | exp=present act=['name', 'phone'] 
+FAIL     C-04 disconnect/ban handler | exp=alert act=no on_disconnected/logged-out handler; state only changes on connect/QR/pair callbacks found by reading whatsapp.py; a lost link shows up as failed sends, not as an alert
+PARTIAL  C-05 health reports WhatsApp state | exp=includes wa state act=['app_fingerprint', 'ok', 'registered', 'service', 'version'] health covers the API and database only; WhatsApp state is a separate authenticated call
+PASS     G-07 8 parallel creates of one group name | exp=one 201, rest 409 act=[201, 409, 409, 409, 409, 409, 409, 409] 
+SUMMARY {'PASS': 10, 'PARTIAL': 6, 'FAIL': 16, 'NOT-TESTED': 0} total 32

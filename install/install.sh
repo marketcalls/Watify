@@ -8,7 +8,7 @@
 # Cloudflare real-IP map. SQLite only -- no Postgres, Redis, or other
 # datastore.
 #
-# Re-runs are safe. WATIFY_APP_SECRET, WATIFY_API_KEY,
+# Re-runs are safe. WATIFY_APP_SECRET,
 # WATIFY_SESSION_ENCRYPTION_KEY and WATIFY_OWNER_PHONE are preserved
 # from an existing /var/www/watify/backend/.env when present so the
 # user's already-paired WhatsApp session and provisioned admin account
@@ -192,15 +192,15 @@ step "Step 3/9 -- backend .env"
 
 OLD_ENV="$APP_ROOT/backend/.env"
 APP_SECRET=""
-API_KEY=""
 SESSION_KEY=""
 OWNER_PHONE=""
 if [ -f "$OLD_ENV" ]; then
     APP_SECRET=$(awk -F= '/^WATIFY_APP_SECRET=/{sub(/^WATIFY_APP_SECRET=/, ""); print}' "$OLD_ENV" || true)
-    API_KEY=$(awk -F= '/^WATIFY_API_KEY=/{sub(/^WATIFY_API_KEY=/, ""); print}' "$OLD_ENV" || true)
     SESSION_KEY=$(awk -F= '/^WATIFY_SESSION_ENCRYPTION_KEY=/{sub(/^WATIFY_SESSION_ENCRYPTION_KEY=/, ""); print}' "$OLD_ENV" || true)
     OWNER_PHONE=$(awk -F= '/^WATIFY_OWNER_PHONE=/{sub(/^WATIFY_OWNER_PHONE=/, ""); print}' "$OLD_ENV" || true)
 fi
+# The app can make this file itself on its first start (backend/app/bootstrap_env.py). The installer still
+# writes it here because a server needs the site address, the log folder and a locked-down mode.
 gen_hex() { openssl rand -hex 32; }
 gen_fernet() {
     python3 - <<'PY'
@@ -209,7 +209,6 @@ print(Fernet.generate_key().decode())
 PY
 }
 [ -z "$APP_SECRET" ] && APP_SECRET=$(gen_hex)
-[ -z "$API_KEY" ] && API_KEY=$(gen_hex)
 if [ -z "$SESSION_KEY" ]; then
     # cryptography may not be installed yet; use a tiny venv for the keygen.
     TMP_VENV=$(mktemp -d)
@@ -249,9 +248,9 @@ WATIFY_LOG_FILE=$LOG_DIR/backend.log
 # Session encryption (TKT-0011)
 WATIFY_SESSION_ENCRYPTION_KEY=$SESSION_KEY
 
-# Per-install identity (TKT-0031). Used to sign JWTs and as the API key.
+# Per-install identity (TKT-0031). Used to sign JWTs. API keys for agents are
+# made on the website's API page, not here.
 WATIFY_APP_SECRET=$APP_SECRET
-WATIFY_API_KEY=$API_KEY
 
 # JWT (TKT-0024)
 WATIFY_JWT_ACCESS_MINUTES=15
@@ -260,6 +259,7 @@ EOF
 if [ -n "$OWNER_PHONE" ]; then
     echo "WATIFY_OWNER_PHONE=$OWNER_PHONE" >> "$OLD_ENV"
 fi
+chmod 600 "$OLD_ENV"  # holds the app secret and the session key
 ok "backend/.env written (re-install preserved $([ -n "$OWNER_PHONE" ] && echo "owner_phone + ")secrets when present)"
 
 # Frontend .env.production
@@ -278,7 +278,7 @@ cd "$APP_ROOT/backend"
 # the systemd unit uses at runtime. Re-runs on an already-built venv
 # stay no-op fast.
 UV_PYTHON_INSTALL_DIR="$UV_PYTHON_DIR" UV_CACHE_DIR="$APP_ROOT/.cache/uv" \
-    uv sync --quiet
+    uv sync --quiet --no-dev
 ok "backend dependencies synced"
 
 cd "$APP_ROOT/frontend"
@@ -296,7 +296,8 @@ chown -R "$SVC_USER:$SVC_GROUP" "$APP_ROOT" "$LOG_DIR" "$BACKUP_DIR" "$RUN_DIR"
 chmod 600 "$APP_ROOT/backend/.env"
 [ -f "$APP_ROOT/backend/app.db" ] && chmod 600 "$APP_ROOT/backend/app.db"
 [ -f "$APP_ROOT/backend/whatsapp.db" ] && chmod 600 "$APP_ROOT/backend/whatsapp.db"
-chmod 770 "$LOG_DIR" "$BACKUP_DIR" "$RUN_DIR"
+chmod 770 "$LOG_DIR" "$RUN_DIR"
+chmod 700 "$BACKUP_DIR"  # backups hold phone numbers and message text
 ok "ownership and permissions set"
 
 cat > /etc/logrotate.d/watify <<EOF
@@ -312,6 +313,31 @@ $LOG_DIR/*.log {
 }
 EOF
 ok "logrotate installed (100M, keep 3)"
+
+# Nightly backup (kept 14 days) and a 5-minute health check that can alert.
+# Backups use SQLite's online backup, so they are safe while the app runs.
+# They do NOT contain WATIFY_APP_SECRET: copy backend/.env somewhere safe too.
+# To get alerts, put WATIFY_ALERT_WEBHOOK=<Slack or Discord incoming-webhook URL>
+# in /etc/default/watify-alert (created with a comment only, never overwritten).
+# Backups can be encrypted: put WATIFY_BACKUP_PASSPHRASE=<long passphrase> in /etc/default/watify-backup
+# (keep a copy elsewhere: a lost passphrase means unreadable backups). Created with a comment only.
+if [ ! -f /etc/default/watify-backup ]; then
+    printf '# WATIFY_BACKUP_PASSPHRASE=choose-a-long-passphrase\n' > /etc/default/watify-backup
+    chmod 600 /etc/default/watify-backup
+fi
+if [ ! -f /etc/default/watify-alert ]; then
+    printf '# WATIFY_ALERT_WEBHOOK=https://hooks.slack.com/services/...\n' > /etc/default/watify-alert
+    chmod 600 /etc/default/watify-alert
+fi
+cat > /etc/cron.d/watify-ops <<CRON
+PATH=/usr/local/bin:/usr/bin:/bin
+UV_CACHE_DIR=$APP_ROOT/.cache/uv
+UV_PYTHON_INSTALL_DIR=$UV_PYTHON_DIR
+30 2 * * * root . /etc/default/watify-backup; cd $APP_ROOT/backend && export WATIFY_BACKUP_PASSPHRASE; ENC=""; [ -n "\$WATIFY_BACKUP_PASSPHRASE" ] && ENC=--encrypt; runuser -u $SVC_USER -- env WATIFY_BACKUP_PASSPHRASE="\$WATIFY_BACKUP_PASSPHRASE" uv run python scripts/backup.py backup --dest $BACKUP_DIR --keep 14 \$ENC >> $LOG_DIR/backup.log 2>&1
+*/5 * * * * root . /etc/default/watify-alert; cd $APP_ROOT/backend && python3 scripts/healthcheck.py --url https://$DOMAIN >> $LOG_DIR/healthcheck.log 2>&1
+CRON
+chmod 644 /etc/cron.d/watify-ops
+ok "nightly backup (02:30, keep 14) and 5-minute healthcheck scheduled; alerts via /etc/default/watify-alert"
 
 # ------------------------------------------------------------------
 # Step 6: systemd
@@ -339,7 +365,7 @@ Environment=UV_CACHE_DIR=$APP_ROOT/.cache/uv
 Environment=UV_PYTHON_INSTALL_DIR=$UV_PYTHON_DIR
 RuntimeDirectory=watify
 RuntimeDirectoryMode=0770
-ExecStart=/usr/local/bin/uv run uvicorn app.main:app --uds $RUN_DIR/watify.sock --workers 1 --log-level warning
+ExecStart=/usr/local/bin/uv run uvicorn app.main:app --uds $RUN_DIR/watify.sock --forwarded-allow-ips='*' --no-server-header --workers 1 --log-level warning
 Restart=always
 RestartSec=3
 
@@ -441,13 +467,14 @@ server {
     limit_conn watify_conn 50;
 
     # Security headers (TKT-0054: aim for securityheaders.com grade A;
-    # CSP intentionally omitted because Next.js inlines style + we use
-    # a theme-init dangerouslySetInnerHTML script that would need a
-    # per-request nonce -- file a follow-on ticket if CSP is wanted).
+    # The Content-Security-Policy comes from the Next.js app itself
+    # (frontend/next.config.ts) and is passed through untouched; it still
+    # allows inline scripts, because of the theme-init script, until the app
+    # moves to per-request nonces).
     add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
     add_header X-Frame-Options "SAMEORIGIN" always;
     add_header X-Content-Type-Options "nosniff" always;
-    add_header X-XSS-Protection "1; mode=block" always;
+    add_header X-XSS-Protection "0" always;
     add_header Referrer-Policy "strict-origin-when-cross-origin" always;
     add_header Permissions-Policy "accelerometer=(), autoplay=(), camera=(), clipboard-read=(), display-capture=(), encrypted-media=(), fullscreen=(self), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), midi=(), payment=(), picture-in-picture=(), publickey-credentials-get=(), screen-wake-lock=(), sync-xhr=(), usb=(), web-share=(), xr-spatial-tracking=()" always;
     add_header X-Permitted-Cross-Domain-Policies "none" always;
@@ -505,7 +532,17 @@ mkdir -p /etc/nginx/snippets
 cat > /etc/nginx/snippets/watify-proxy.conf <<'EOF'
 proxy_set_header Host $host;
 proxy_set_header X-Real-IP $watify_real_ip;
-proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+# Overwrite, never append: a visitor's own X-Forwarded-For must not reach the app,
+# which now trusts this header (uvicorn runs with --forwarded-allow-ips='*'; only
+# nginx can reach the unix socket).
+proxy_set_header X-Forwarded-For $watify_real_ip;
+# The backend and Next.js send the same security headers when reached directly.
+# Hide their copies so only the ones set in the server block above are sent.
+proxy_hide_header X-Content-Type-Options;
+proxy_hide_header X-Frame-Options;
+proxy_hide_header Referrer-Policy;
+proxy_hide_header Permissions-Policy;
+proxy_hide_header Cross-Origin-Opener-Policy;
 proxy_set_header X-Forwarded-Proto $scheme;
 proxy_read_timeout 60s;
 proxy_send_timeout 60s;
@@ -578,6 +615,9 @@ echo "  Backend logs         : journalctl -fu watify -- or $LOG_DIR/backend.log"
 echo "  Frontend logs        : journalctl -fu watify-frontend"
 echo "  Restart              : systemctl restart watify watify-frontend"
 echo "  Update to latest main: sudo $APP_ROOT/install/update.sh"
+echo "  Go back a release    : sudo $APP_ROOT/install/rollback.sh   (lists releases; then name one)"
+echo "  Backups              : $BACKUP_DIR (nightly); restore: backend/scripts/backup.py restore"
+echo "  Keep separately      : $APP_ROOT/backend/.env (holds the app secret; not in backups)"
 echo
 echo "  Cloudflare operators : set SSL/TLS mode to 'Full (strict)' in the"
 echo "                         Cloudflare dashboard so the Let's Encrypt cert"

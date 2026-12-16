@@ -5,8 +5,8 @@ Single-user WhatsApp notification service for sending messages to curated friend
 ## Features
 - Pair WhatsApp via browser QR scan or 8-character pair-code (Settings -> Linked devices -> Link with phone number).
 - Multiple named friend groups, hard-capped at **20 contacts** each.
-- Bulk-add contacts (max 20 rows per upload, all-or-nothing validation, duplicates skipped).
-- Send Now or schedule a one-time future send. Per-recipient random delay between user-configured `min/max` seconds (default 3-30s). One message at a time per group; persistent across restarts via APScheduler.
+- Bulk-add contacts (max 20 rows per upload, all-or-nothing validation, duplicates skipped). Phone numbers need a country code (`+91 98765 43210`); bare 10-digit numbers are refused unless `WATIFY_DEFAULT_COUNTRY_CODE` is set. Adding the same number twice to a group is refused.
+- Send Now or schedule a one-time future send. A scheduled time must carry a zone (`2026-12-20T19:00:00+05:30` or `...Z`); a time without one is refused instead of guessed. The API always returns times in UTC with a `Z`. Per-recipient random delay between user-configured `min/max` seconds (default 3-30s). One message at a time per group; persistent across restarts via APScheduler.
 - Live job + per-attempt history. Phone numbers redacted in logs.
 - Single-user auth: argon2id password, JWT in httpOnly cookies, CSRF gate. The first `/register` claims the lone admin slot; subsequent register attempts return `409 registration_closed`.
 - Dark + light theme toggle (persists in `localStorage`, dark by default).
@@ -33,7 +33,8 @@ cd Watify
 
 # Backend
 cd backend
-cp .env.example .env       # optional; defaults work for local dev
+# backend/.env is created for you on the first start, with a fresh app secret and
+# session encryption key. (Copy .env.example by hand only if you want to edit it first.)
 uv sync
 cd ..
 
@@ -44,13 +45,7 @@ npm install --no-audit --no-fund
 cd ..
 ```
 
-Local dev runs fine without `WATIFY_APP_SECRET` (auth endpoints return `503 auth_not_configured`). Set it once you want to claim a user and use the full UI:
-```bash
-# In backend/.env
-WATIFY_APP_SECRET=<64 hex chars from `openssl rand -hex 32`>
-WATIFY_API_KEY=<64 hex chars from `openssl rand -hex 32`>
-WATIFY_SESSION_ENCRYPTION_KEY=<44-char Fernet key>   # optional but recommended
-```
+The first start creates `backend/.env` from `.env.example` and fills in `WATIFY_APP_SECRET` and `WATIFY_SESSION_ENCRYPTION_KEY` for you, so sign-in and the encrypted WhatsApp session work straight away. An existing `.env` is never changed. Keep a copy of the file: backups do not include it, and a lost session key means scanning the WhatsApp QR code again. To manage the values yourself, put them in `backend/.env` or the environment first, or set `WATIFY_AUTO_ENV=0`.
 Generate the Fernet key with `uv run python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"`.
 
 ## Run
@@ -108,7 +103,7 @@ The paired session lands in `backend/whatsapp.db` (or as an encrypted blob in `a
 `install/install.sh` is a re-runnable one-shot that provisions a public-facing deploy:
 - Apt deps (git, nginx, certbot, build-essential), Node 20, `uv`.
 - Clones the repo to `/var/www/watify`, runs `uv sync` + `npm install && npm run build`.
-- Generates `WATIFY_APP_SECRET`, `WATIFY_API_KEY`, `WATIFY_SESSION_ENCRYPTION_KEY` on fresh install. **Preserves them on re-run.**
+- Generates `WATIFY_APP_SECRET` and `WATIFY_SESSION_ENCRYPTION_KEY` on fresh install. **Preserves them on re-run.**
 - Writes two hardened systemd units (`watify.service` on a unix socket, `watify-frontend.service` on 127.0.0.1:3000).
 - Writes Nginx config with Cloudflare-aware real-IP map, per-IP rate-limit zone on `/api/auth/*`, security headers stack (HSTS, X-Frame-Options, X-Content-Type-Options, Referrer-Policy, Permissions-Policy, COOP, CORP, X-Permitted-Cross-Domain-Policies -- SecurityHeaders.com grade A without CSP).
 - Provisions Let's Encrypt via `certbot --nginx`; auto-renewal cron.
@@ -122,6 +117,18 @@ To deploy a new version on a host that's already provisioned:
 ```bash
 sudo bash install/update.sh
 ```
+
+### Updating and going back
+
+Every release has a version (shown by `/api/health`) and a git tag such as `v0.1.0`. What changed is in `CHANGELOG.md`. To make the next release: write the changes under `[Unreleased]` in `CHANGELOG.md`, run `python scripts/bump_version.py 0.2.0`, run the tests, commit and tag (the script prints the commands).
+
+```bash
+sudo bash install/update.sh              # take a backup, move to the newest release, restart, check
+sudo bash install/rollback.sh            # list releases and show which one is running
+sudo bash install/rollback.sh <release>  # go back to a release tag (for example v0.2.0) or a commit id; backup first, asks before it starts
+```
+
+Going back keeps `backend/.env`, the database and the WhatsApp session. Features added after that release stop working; their saved data stays in the database but is not used. After a rollback `update.sh` refuses to run (so a routine update cannot move you forward by accident) until you run `sudo FORCE_UPDATE=1 install/update.sh`. If the database is newer than the release you go back to knows, the app refuses to start and the script says so: come forward again, or restore the backup it took.
 
 After first `install.sh`, immediately open `https://your-domain/register` to claim the admin slot before the door closes.
 
@@ -140,6 +147,17 @@ Pre-TKT-0050 bug. Make sure you're on `main` past commit `a8f3557`. Current Disc
 
 ### Port already in use
 Both dev servers bind to localhost. If `:8000` or `:3000` is taken, kill the holding process (`netstat -ano | findstr :8000` on Windows, `lsof -i :8000` on POSIX).
+
+### If the backend stops
+
+On every start Watify checks its jobs before anything runs:
+- A job that was `running` when the backend died is marked `failed`, and its unconfirmed recipients are marked `failed` ("interrupted"). It is **not resumed**, because a message in flight may already have gone out and resuming could message people twice. Send again if you want the rest to receive it.
+- A scheduled job that was due while the backend was down still runs if it is less than `WATIFY_MISSED_JOB_GRACE_S` late (default 300 s). Later than that it is marked `missed` and is **not sent**: a webinar reminder that arrives after the webinar does harm.
+- A job that lost its scheduler entry is queued again if still inside the grace period, otherwise marked `missed`.
+
+### What "sent" means
+
+Each recipient is sent one at a time. `sent` means **WhatsApp accepted the message**, and the message id it issued is saved (`message_id`). It does **not** mean delivered or read: the `wars` library (0.1.4) does not report receipts. `failed` carries WhatsApp's own error text. One failed recipient never stops the others; the job finishes as `failed` with per-recipient counts. If WhatsApp is disconnected, a job waits up to 30 s for it to come back before failing recipients with `wa_not_ready`. A send with no answer after 30 s is `failed` with `send_timeout`, though it may still arrive.
 
 ### Account suspended
 WhatsApp may unlink the device or ban the account if send volume looks bot-like. See `docs/wars.md` "WhatsApp Terms of Service - practical risk note" for the thresholds. The dashboard shows a soft-cap reminder at 100 sent in 24h.

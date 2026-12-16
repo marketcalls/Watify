@@ -1,0 +1,128 @@
+[
+ {
+  "id": "FI-01",
+  "tier": "M",
+  "desc": "one failing recipient does not stop the other four",
+  "result": "FAIL",
+  "actual": "{'sent': 2, 'failed': 3, 'pending': 0} job=failed"
+ },
+ {
+  "id": "FI-02",
+  "tier": "M",
+  "desc": "client stays 'ready' after a per-recipient failure",
+  "result": "FAIL",
+  "actual": "state=error"
+ },
+ {
+  "id": "FI-03",
+  "tier": "M",
+  "desc": "the failed recipient is recorded failed with wars' own error",
+  "result": "FAIL",
+  "actual": "sent / None"
+ },
+ {
+  "id": "FI-04",
+  "tier": "S",
+  "desc": "job ends (not left running) with finished_at set and status failed",
+  "result": "PASS",
+  "actual": "failed finished=True"
+ },
+ {
+  "id": "FI-05",
+  "tier": "S",
+  "desc": "no recipient is blamed for another's failure (no wa_not_ready)",
+  "result": "FAIL",
+  "actual": "[None, 'wa_not_ready:error', 'wa_not_ready:error', 'wa_not_ready:error']"
+ },
+ {
+  "id": "DS-01",
+  "tier": "M",
+  "desc": "no attempt is 'sent' when wars refused every message",
+  "result": "FAIL",
+  "actual": "{'sent': 1, 'failed': 1, 'pending': 0}"
+ },
+ {
+  "id": "DS-02",
+  "tier": "M",
+  "desc": "an accepted message records the id WhatsApp returned",
+  "result": "FAIL",
+  "actual": "[None, None]"
+ },
+ {
+  "id": "DS-03",
+  "tier": "S",
+  "desc": "sent attempt has a timestamp taken after the send",
+  "result": "PASS",
+  "actual": "sent_at set"
+ },
+ {
+  "id": "DS-04",
+  "tier": "S",
+  "desc": "the API's attempt model exposes message_id",
+  "result": "FAIL",
+  "actual": "['id', 'contact_id', 'contact_name', 'contact_phone_redacted', 'status', 'sent_at', 'error']"
+ },
+ {
+  "id": "DS-05",
+  "tier": "M",
+  "desc": "a send that hangs is failed with a timeout, not marked sent",
+  "result": "FAIL",
+  "actual": "sent / None"
+ },
+ {
+  "id": "DS-06",
+  "tier": "S",
+  "desc": "recipients after a hung send are still attempted",
+  "result": "PASS",
+  "actual": "['sent', 'sent', 'sent']"
+ },
+ {
+  "id": "DS-07",
+  "tier": "M",
+  "desc": "an unexpected error never leaves the job stuck 'running'",
+  "result": "FAIL",
+  "actual": "job=running finished=False exc=ValueError('unexpected')"
+ },
+ {
+  "id": "DS-08",
+  "tier": "S",
+  "desc": "recipients not reached after a crash are not left 'pending' forever",
+  "result": "FAIL",
+  "actual": "['sent', 'pending', 'pending']"
+ },
+ {
+  "id": "DS-09",
+  "tier": "S",
+  "desc": "a short reconnect gap does not fail recipients",
+  "result": "FAIL",
+  "actual": "{'sent': 2, 'failed': 1, 'pending': 0}"
+ },
+ {
+  "id": "DS-10",
+  "tier": "M",
+  "desc": "with WhatsApp down, every recipient is failed with wa_not_ready and the job ends",
+  "result": "PASS",
+  "actual": "{'sent': 0, 'failed': 2, 'pending': 0} job=failed 2.1s"
+ },
+ {
+  "id": "DS-11",
+  "tier": "M",
+  "desc": "cancelling mid-job still stops it (regression)",
+  "result": "PASS",
+  "actual": "{'sent': 3, 'failed': 0, 'pending': 1} job=cancelled"
+ },
+ {
+  "id": "DS-12",
+  "tier": "S",
+  "desc": "an enormous error message is stored truncated and the job continues",
+  "result": "FAIL",
+  "actual": "len=0 next=failed"
+ },
+ {
+  "id": "DS-13",
+  "tier": "M",
+  "desc": "the 'send test to my own number' path still works (regression)",
+  "result": "PASS",
+  "actual": "['ping']"
+ }
+]

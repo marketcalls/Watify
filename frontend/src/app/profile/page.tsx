@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { mutate } from "swr";
+import PrivacyCard from "@/components/PrivacyCard";
 import RequireAuth from "@/components/RequireAuth";
 import { toast } from "@/components/Toaster";
 import { useAuth } from "@/hooks/useAuth";
@@ -30,6 +31,7 @@ function ProfileInner() {
 
       <UsernameCard currentUsername={user?.username ?? ""} />
       <PasswordCard />
+      <PrivacyCard />
     </div>
   );
 }
@@ -50,7 +52,7 @@ function fromApiError(e: unknown): FormError {
     if (e.status === 409) return { kind: "username_taken" };
     if (e.status === 422) return { kind: "no_changes" };
     if (e.status === 429) return { kind: "rate_limited" };
-    return { kind: "generic", message: `HTTP ${e.status}` };
+    return { kind: "generic", message: e.status === 0 ? e.message : `HTTP ${e.status}` };
   }
   return { kind: "generic", message: e instanceof Error ? e.message : "network error" };
 }
@@ -138,7 +140,7 @@ function UsernameCard({ currentUsername }: { currentUsername: string }) {
             type="text"
             value={currentUsername}
             disabled
-            className="w-full rounded border border-zinc-300 dark:border-zinc-700 bg-zinc-100 dark:bg-zinc-800 text-zinc-500 px-3 py-2 text-sm"
+            className="w-full rounded border border-zinc-300 dark:border-zinc-700 bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 px-3 py-2 text-sm"
           />
         </div>
         <div>
@@ -270,7 +272,7 @@ function PasswordCard() {
             onChange={(e) => setNewPassword(e.target.value)}
             className="w-full rounded border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 py-2 text-sm"
           />
-          <p className="mt-1 text-xs text-zinc-500">At least 12 characters.</p>
+          <p className="mt-1 text-xs text-zinc-600 dark:text-zinc-400">At least 12 characters.</p>
         </div>
         <div>
           <label htmlFor="pw-confirm" className="block text-sm font-medium mb-1">

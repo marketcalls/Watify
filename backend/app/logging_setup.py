@@ -15,9 +15,11 @@ from __future__ import annotations
 
 import logging
 import logging.handlers
+import os
 import re
 from pathlib import Path
 
+from app.request_id import RequestIdLogFilter
 from app.settings import settings
 
 _PHONE_RE = re.compile(r"\+?\d{8,15}")
@@ -35,6 +37,24 @@ def _redact_phone_str(s: str) -> str:
     return _PHONE_RE.sub(_sub, s)
 
 
+_SECRET_PARAM = re.compile(r"(?i)\b(api[_-]?key|key|token|secret|password)=[^&\s\"']+")
+
+
+class AccessLogRedactionFilter(logging.Filter):
+    """uvicorn's access log prints the full URL. A key or token sent in the
+    query string by mistake must not end up on disk."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        try:
+            if isinstance(record.args, tuple):
+                record.args = tuple(
+                    _SECRET_PARAM.sub(r"\1=REDACTED", a) if isinstance(a, str) else a for a in record.args
+                )
+        except Exception:  # noqa: BLE001
+            pass
+        return True
+
+
 class PhoneRedactionFilter(logging.Filter):
     def filter(self, record: logging.LogRecord) -> bool:
         try:
@@ -46,6 +66,19 @@ class PhoneRedactionFilter(logging.Filter):
         except Exception:  # noqa: BLE001
             pass
         return True
+
+
+class _PrivateRotatingFileHandler(logging.handlers.RotatingFileHandler):
+    """Log files, including each rotated-in new one, are owner-only (0600) on Linux."""
+
+    def _open(self):
+        stream = super()._open()
+        if os.name == "posix":
+            try:
+                os.chmod(self.baseFilename, 0o600)
+            except OSError:
+                pass
+        return stream
 
 
 def configure() -> None:
@@ -61,25 +94,34 @@ def configure() -> None:
         root.removeHandler(h)
 
     fmt = logging.Formatter(
-        fmt="%(asctime)s %(levelname)s %(name)s %(message)s",
+        fmt="%(asctime)s %(levelname)s %(name)s%(rid)s %(message)s",
         datefmt="%Y-%m-%dT%H:%M:%S%z",
     )
 
-    file_handler = logging.handlers.RotatingFileHandler(
+    file_handler = _PrivateRotatingFileHandler(
         log_path,
-        maxBytes=2_000_000,
-        backupCount=3,
+        maxBytes=10_000_000,
+        backupCount=5,
         encoding="utf-8",
     )
     file_handler.setFormatter(fmt)
+    file_handler.addFilter(RequestIdLogFilter())
     file_handler.addFilter(PhoneRedactionFilter())
     root.addHandler(file_handler)
 
     stream_handler = logging.StreamHandler()
     stream_handler.setFormatter(fmt)
+    stream_handler.addFilter(RequestIdLogFilter())
     stream_handler.addFilter(PhoneRedactionFilter())
     root.addHandler(stream_handler)
 
     # Tame uvicorn's noisy access logger but keep errors.
-    logging.getLogger("uvicorn.access").setLevel("INFO")
+    access = logging.getLogger("uvicorn.access")
+    access.setLevel("INFO")
+    for f in list(access.filters):
+        if isinstance(f, (AccessLogRedactionFilter, PhoneRedactionFilter)):
+            access.removeFilter(f)
+    # The access log is uvicorn's own handler, so the root filters do not reach it.
+    access.addFilter(AccessLogRedactionFilter())
+    access.addFilter(PhoneRedactionFilter())
     logging.getLogger("apscheduler").setLevel("INFO")

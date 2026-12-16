@@ -1,0 +1,749 @@
+[
+ {
+  "id": "H-01",
+  "area": "health",
+  "desc": "health ok & registered false pre-signup",
+  "expected": "200 ok:true registered:false",
+  "actual": "200 {'ok': True, 'service': 'watify', 'version': '0.1.0', 'registered': False, 'app_fingerprint': 'a0fab137'}",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "A-01",
+  "area": "auth",
+  "desc": "unauthenticated GET /api/groups",
+  "expected": "401 auth_required",
+  "actual": "401 {'error': 'auth_required', 'detail': 'missing watify_session cookie'}",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "A-02",
+  "area": "auth",
+  "desc": "register with 11-char password",
+  "expected": "422 (min 12)",
+  "actual": "422 {'detail': [{'type': 'string_too_short', 'loc': ['body', 'password'], 'msg': 'String should have at least 12 characters', 'input': 'elevenchars', 'ctx': {'min_length': 12}}]}",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "A-03",
+  "area": "auth",
+  "desc": "register with exactly 12-char password",
+  "expected": "201",
+  "actual": "201",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "A-04",
+  "area": "auth",
+  "desc": "admin account created/established, session cookies issued",
+  "expected": "2xx + 2 cookies",
+  "actual": "200 cookies=['watify_session', 'watify_refresh']",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "A-05",
+  "area": "auth",
+  "desc": "cookies are HttpOnly + SameSite=Lax",
+  "expected": "HttpOnly; SameSite=lax",
+  "actual": "watify_session=<tok>; HttpOnly; Max-Age=900; Path=/; SameSite=lax || watify_refresh=<tok>; HttpOnly; Max-Age=604800; Path=/; SameSite=lax",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "A-06",
+  "area": "auth",
+  "desc": "cookie Secure flag over plain http (expected absent on http, set only on https)",
+  "expected": "no Secure on http",
+  "actual": "False",
+  "result": "PASS",
+  "note": "TLS is terminated by nginx in prod; backend infers scheme from request.url.scheme and uvicorn has no --proxy-headers in install.sh"
+ },
+ {
+  "id": "A-07",
+  "area": "auth",
+  "desc": "second register is refused",
+  "expected": "409 registration_closed",
+  "actual": "409 {'error': 'registration_closed', 'detail': 'this app already has its single user'}",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "A-08",
+  "area": "auth",
+  "desc": "GET /api/auth/login (the browser form-fallback case)",
+  "expected": "405",
+  "actual": "405",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "A-09",
+  "area": "auth",
+  "desc": "/api/auth/me with valid cookie",
+  "expected": "200 username",
+  "actual": "200 {'username': 'owner', 'created_at': '2026-12-10T07:55:01.913386'}",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "A-10",
+  "area": "auth",
+  "desc": "JWT payload carries no secret-like fields",
+  "expected": "only sub/exp/typ-style claims",
+  "actual": "['sub', 'typ', 'iat', 'exp']",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "A-11",
+  "area": "auth",
+  "desc": "JWT alg=none forgery rejected",
+  "expected": "401",
+  "actual": "401",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "A-12",
+  "area": "auth",
+  "desc": "JWT signed with wrong key rejected",
+  "expected": "401",
+  "actual": "401",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "A-13",
+  "area": "auth",
+  "desc": "expired + wrong-key token rejected",
+  "expected": "401",
+  "actual": "401",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "A-14",
+  "area": "auth",
+  "desc": "garbage cookie rejected",
+  "expected": "401",
+  "actual": "401",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "A-15",
+  "area": "auth",
+  "desc": "login error identical for bad password vs unknown user",
+  "expected": "same status+body",
+  "actual": "401 {'error': 'invalid_credentials', 'detail': 'wrong username or password'} / 401 {'error': 'invalid_credentials', 'detail': 'wrong username or password'}",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "C-01",
+  "area": "csrf",
+  "desc": "state-changing POST without X-Requested-With/Origin",
+  "expected": "403 csrf_required",
+  "actual": "403 {'error': 'csrf_required', 'detail': 'missing X-Requested-With or invalid Origin'}",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "C-02",
+  "area": "csrf",
+  "desc": "POST with foreign Origin",
+  "expected": "403",
+  "actual": "403",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "C-03",
+  "area": "csrf",
+  "desc": "POST with allowed Origin",
+  "expected": "201",
+  "actual": "201",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "C-04",
+  "area": "csrf",
+  "desc": "cleanup delete group",
+  "expected": "204",
+  "actual": "204",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "C-05",
+  "area": "csrf",
+  "desc": "login endpoint exempt from CSRF header (by design)",
+  "expected": "401 not 403",
+  "actual": "401",
+  "result": "PASS",
+  "note": "login-CSRF possible by design; low impact for single-user"
+ },
+ {
+  "id": "C-06",
+  "area": "cors",
+  "desc": "preflight from foreign origin gets no allow-origin",
+  "expected": "no ACAO",
+  "actual": "None",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "C-07",
+  "area": "cors",
+  "desc": "preflight from allowed origin",
+  "expected": "ACAO localhost:3000 + credentials",
+  "actual": "http://localhost:3000 cred=true",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "S-OPE",
+  "area": "exposure",
+  "desc": "unauthenticated GET /openapi.json",
+  "expected": "401/404 (not public)",
+  "actual": "200",
+  "result": "FAIL",
+  "note": "non-/api paths bypass AuthMiddleware"
+ },
+ {
+  "id": "S-DOC",
+  "area": "exposure",
+  "desc": "unauthenticated GET /docs",
+  "expected": "401/404 (not public)",
+  "actual": "200",
+  "result": "FAIL",
+  "note": "non-/api paths bypass AuthMiddleware"
+ },
+ {
+  "id": "S-RED",
+  "area": "exposure",
+  "desc": "unauthenticated GET /redoc",
+  "expected": "401/404 (not public)",
+  "actual": "200",
+  "result": "FAIL",
+  "note": "non-/api paths bypass AuthMiddleware"
+ },
+ {
+  "id": "S-HDR",
+  "area": "exposure",
+  "desc": "security headers on backend response",
+  "expected": "present (or delegated to nginx)",
+  "actual": "{'x-content-type-options': None, 'x-frame-options': None, 'strict-transport-security': None, 'content-security-policy': None}",
+  "result": "FAIL",
+  "note": "install.sh sets these in nginx; direct/dev access has none"
+ },
+ {
+  "id": "S-404",
+  "area": "exposure",
+  "desc": "unknown route returns flat error envelope",
+  "expected": "404 {error}",
+  "actual": "404 {'error': 'Not Found', 'detail': 'Not Found'}",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "S-JSON",
+  "area": "exposure",
+  "desc": "malformed JSON body handled",
+  "expected": "422 (no 500)",
+  "actual": "422",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "S-BIG",
+  "area": "exposure",
+  "desc": "5 MB request body",
+  "expected": "rejected 413/422 (no 500)",
+  "actual": "422",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "G-01",
+  "area": "groups",
+  "desc": "create group",
+  "expected": "201",
+  "actual": "201",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "G-02",
+  "area": "groups",
+  "desc": "duplicate name",
+  "expected": "409 group_name_taken",
+  "actual": "409 {'error': 'group_name_taken', 'detail': 'group_name_taken'}",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "G-03",
+  "area": "groups",
+  "desc": "case-different duplicate name",
+  "expected": "409 (case-insensitive) or 201",
+  "actual": "201",
+  "result": "PASS",
+  "note": "records current behaviour (case-sensitive: both exist)"
+ },
+ {
+  "id": "G-04",
+  "area": "groups",
+  "desc": "whitespace-only name",
+  "expected": "422",
+  "actual": "422 {'error': 'name_blank', 'detail': 'name_blank'}",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "G-05",
+  "area": "groups",
+  "desc": "81-char name",
+  "expected": "422",
+  "actual": "422",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "G-06",
+  "area": "groups",
+  "desc": "HTML in group name stored verbatim as data (React escapes on render)",
+  "expected": "201 stored",
+  "actual": "201 <script>alert(1)</script>",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "P-01",
+  "area": "contacts",
+  "desc": "phone '+91 98765 43210'",
+  "expected": "201 919876543210",
+  "actual": "201 919876543210",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "P-02",
+  "area": "contacts",
+  "desc": "phone '98765-43210'",
+  "expected": 201,
+  "actual": "201",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "P-03",
+  "area": "contacts",
+  "desc": "10-digit local number with NO country code",
+  "expected": "422 (WhatsApp needs CC)",
+  "actual": "201 stored=9876543210",
+  "result": "FAIL",
+  "note": "ROOT CAUSE of live 400 bad-request"
+ },
+ {
+  "id": "P-04",
+  "area": "contacts",
+  "desc": "phone '12345'",
+  "expected": 422,
+  "actual": "422",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "P-05",
+  "area": "contacts",
+  "desc": "phone 'abc'",
+  "expected": 422,
+  "actual": "422",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "P-06",
+  "area": "contacts",
+  "desc": "phone '+++'",
+  "expected": 422,
+  "actual": "422",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "P-07",
+  "area": "contacts",
+  "desc": "phone '1234567890123456'",
+  "expected": 422,
+  "actual": "422",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "P-08",
+  "area": "contacts",
+  "desc": "leading-zero national number",
+  "expected": "422 (E.164 has no leading 0)",
+  "actual": "201 stored=09876543210",
+  "result": "FAIL",
+  "note": ""
+ },
+ {
+  "id": "P-09",
+  "area": "contacts",
+  "desc": "non-ASCII digits in phone",
+  "expected": "422 or stored ASCII-only",
+  "actual": "201 stored='\uff19\uff18\uff17\uff16\uff15\uff14\uff13\uff12\uff11\uff10'",
+  "result": "FAIL",
+  "note": ""
+ },
+ {
+  "id": "P-10",
+  "area": "contacts",
+  "desc": "non-ASCII digits in phone",
+  "expected": "422 or stored ASCII-only",
+  "actual": "201 stored='\u0669\u0668\u0667\u0666\u0665\u0664\u0663\u0662\u0661\u0660'",
+  "result": "FAIL",
+  "note": ""
+ },
+ {
+  "id": "P-11",
+  "area": "contacts",
+  "desc": "6-digit number (MIN_DIGITS)",
+  "expected": "422 (no real E.164 number is 6 digits incl. CC)",
+  "actual": "201",
+  "result": "FAIL",
+  "note": ""
+ },
+ {
+  "id": "G-07",
+  "area": "contacts",
+  "desc": "same phone twice in one group (single add)",
+  "expected": "409/skip (bulk skips dups)",
+  "actual": "201",
+  "result": "FAIL",
+  "note": "single-add allows duplicates -> the contact is messaged twice per job"
+ },
+ {
+  "id": "G-08",
+  "area": "contacts",
+  "desc": "same phone in a different group",
+  "expected": "201 allowed",
+  "actual": "201",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "G-09",
+  "area": "caps",
+  "desc": "20 contacts accepted, 21st refused",
+  "expected": "20x201 then 409 group_full max=20",
+  "actual": "20x201 then 409 {'error': 'group_full', 'max': 20}",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "G-10",
+  "area": "bulk",
+  "desc": "bulk 21 rows",
+  "expected": "422",
+  "actual": "422",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "G-11",
+  "area": "bulk",
+  "desc": "bulk with one invalid row is all-or-nothing",
+  "expected": "422 and 0 inserted",
+  "actual": "422 contacts_after=0",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "G-12",
+  "area": "bulk",
+  "desc": "bulk valid, then same rows again are skipped",
+  "expected": "201 inserted=2; repeat skipped=2",
+  "actual": "201 ins=2 / 201 ins=0 skip=2",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "G-13",
+  "area": "bulk",
+  "desc": "duplicate numbers inside one bulk upload (differently formatted)",
+  "expected": "1 inserted, 1 skipped",
+  "actual": "201 ins=1",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "G-14",
+  "area": "groups",
+  "desc": "delete contact",
+  "expected": "204",
+  "actual": "204",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "G-15",
+  "area": "groups",
+  "desc": "delete same contact again",
+  "expected": "404",
+  "actual": "404",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "J-01",
+  "area": "jobs",
+  "desc": "empty message",
+  "expected": "422",
+  "actual": "422",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "J-02",
+  "area": "jobs",
+  "desc": "4097-char message",
+  "expected": "422",
+  "actual": "422",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "J-03",
+  "area": "jobs",
+  "desc": "min>max delay",
+  "expected": "422",
+  "actual": "422",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "J-04",
+  "area": "jobs",
+  "desc": "min delay 0",
+  "expected": "422",
+  "actual": "422",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "J-05",
+  "area": "jobs",
+  "desc": "group_id 0",
+  "expected": "422",
+  "actual": "422",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "J-06",
+  "area": "jobs",
+  "desc": "bad schedule string",
+  "expected": "422",
+  "actual": "422",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "J-07",
+  "area": "jobs",
+  "desc": "schedule in the past",
+  "expected": "422 schedule_in_past",
+  "actual": "422 {'error': 'schedule_in_past', 'detail': 'schedule_in_past'}",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "J-08",
+  "area": "jobs",
+  "desc": "unknown group",
+  "expected": "404",
+  "actual": "404 {'error': 'group_not_found', 'detail': 'group_not_found'}",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "J-09",
+  "area": "jobs",
+  "desc": "empty group",
+  "expected": "422 group_has_no_contacts",
+  "actual": "422 {'error': 'group_has_no_contacts', 'detail': 'group_has_no_contacts'}",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "J-10",
+  "area": "jobs",
+  "desc": "naive ISO schedule is interpreted as UTC",
+  "expected": "scheduled_at == naive as UTC",
+  "actual": "201 2026-12-10T08:26:05.545076",
+  "result": "PASS",
+  "note": "UI must send an explicit offset; a user typing local time (IST) without offset would fire 5.5h late"
+ },
+ {
+  "id": "J-11",
+  "area": "jobs",
+  "desc": "cancel scheduled job",
+  "expected": "204",
+  "actual": "204",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "J-12",
+  "area": "jobs",
+  "desc": "cancel same job again",
+  "expected": "409 job_already_terminal",
+  "actual": "409 {'error': 'job_already_terminal', 'detail': 'job_already_terminal'}",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "J-13",
+  "area": "jobs",
+  "desc": "cancel unknown job",
+  "expected": "404",
+  "actual": "404",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "J-14",
+  "area": "jobs",
+  "desc": "send while WhatsApp disconnected is reported failed",
+  "expected": "job failed; attempts error wa_not_ready:disconnected",
+  "actual": "failed ['wa_not_ready:disconnected', 'wa_not_ready:disconnected']",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "J-15",
+  "area": "jobs",
+  "desc": "job detail redacts phone numbers",
+  "expected": "contact_phone_redacted masked",
+  "actual": "91XXXXXX0001",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "J-16",
+  "area": "jobs",
+  "desc": "two jobs for the same group are serialized",
+  "expected": "never both running",
+  "actual": "both running simultaneously=True",
+  "result": "FAIL",
+  "note": "README: 'Only one message is sent at a time per group' - no per-group lock exists in sender.py"
+ },
+ {
+  "id": "J-17",
+  "area": "jobs",
+  "desc": "cancel a running job stops it and keeps status cancelled",
+  "expected": "cancelled; remaining attempts not sent",
+  "actual": "cancelled ['failed', 'pending']",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "J-18",
+  "area": "jobs",
+  "desc": "attempts left 'pending' forever after mid-flight cancel",
+  "expected": "no dangling pending",
+  "actual": "['failed', 'pending']",
+  "result": "FAIL",
+  "note": "cosmetic: dangling pending attempts"
+ },
+ {
+  "id": "J-19",
+  "area": "jobs",
+  "desc": "deleting a group that has a scheduled job",
+  "expected": "blocked 409 or job cancelled",
+  "actual": "delete=204 job_after=404 None",
+  "result": "FAIL",
+  "note": ""
+ },
+ {
+  "id": "J-20",
+  "area": "ratelimit",
+  "desc": "send endpoint hard cap 5/min",
+  "expected": "201 x<=5 then 429",
+  "actual": "[201, 201, 201, 201, 429, 429, 429]",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "W-01",
+  "area": "whatsapp",
+  "desc": "state endpoint without a worker",
+  "expected": "200 disconnected",
+  "actual": "404 None",
+  "result": "FAIL",
+  "note": ""
+ },
+ {
+  "id": "W-02",
+  "area": "whatsapp",
+  "desc": "test/to invalid phone",
+  "expected": "422",
+  "actual": "404 {'error': 'Not Found', 'detail': 'Not Found'}",
+  "result": "FAIL",
+  "note": ""
+ },
+ {
+  "id": "W-03",
+  "area": "whatsapp",
+  "desc": "test/to 10-digit no country code while disconnected",
+  "expected": "422 (CC missing) or 409 (not ready)",
+  "actual": "404 {'error': 'Not Found', 'detail': 'Not Found'}",
+  "result": "FAIL",
+  "note": ""
+ },
+ {
+  "id": "A-16",
+  "area": "auth",
+  "desc": "logout clears cookies",
+  "expected": "204/200 + delete cookies",
+  "actual": "200 2 set-cookie",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "A-17",
+  "area": "auth",
+  "desc": "old access token after logout",
+  "expected": "401 (revoked)",
+  "actual": "200",
+  "result": "FAIL",
+  "note": "stateless JWT: a copied cookie stays valid until jwt_access_minutes expiry"
+ },
+ {
+  "id": "A-18",
+  "area": "auth",
+  "desc": "repeated failed logins throttled/locked",
+  "expected": "401s then 429",
+  "actual": "[401, 429, 429, 429, 429, 429, 429, 429]",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "A-19",
+  "area": "auth",
+  "desc": "correct password while locked out",
+  "expected": "429 (lock holds)",
+  "actual": "429",
+  "result": "PASS",
+  "note": "lock is per source IP; behind nginx+UDS every visitor shares one IP -> an attacker can lock the owner out"
+ }
+]

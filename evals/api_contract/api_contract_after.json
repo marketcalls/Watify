@@ -1,0 +1,89 @@
+{
+ "results": [
+  {
+   "id": "AC-01",
+   "tier": "M",
+   "desc": "every error reply (401, 403, 404, 405, 409, 422) has the same envelope: error, detail, request_id",
+   "result": "PASS",
+   "actual": "0 of 14 differ: {}"
+  },
+  {
+   "id": "AC-02",
+   "tier": "S",
+   "desc": "the `error` value is always a short machine code (lower-case words with underscores), never a sentence or a number",
+   "result": "PASS",
+   "actual": "all codes"
+  },
+  {
+   "id": "AC-03",
+   "tier": "S",
+   "desc": "`detail` is always a plain text sentence a person or a bot can show",
+   "result": "PASS",
+   "actual": "all text"
+  },
+  {
+   "id": "AC-04",
+   "tier": "M",
+   "desc": "a 422 says `validation_error` and lists which fields are wrong, each with a message",
+   "result": "PASS",
+   "actual": "{'error': 'validation_error', 'detail': 'name: String should have at least 1 character', 'fields': [{'field': 'name', 'message': 'String should have at least 1 character'}], 'request_id': 'bf06d1ba29a"
+  },
+  {
+   "id": "AC-05",
+   "tier": "C",
+   "desc": "the request id in the body matches the X-Request-ID header",
+   "result": "PASS",
+   "actual": "all match"
+  },
+  {
+   "id": "AC-06",
+   "tier": "S",
+   "desc": "an unknown /api path and a wrong method answer in the same JSON envelope, not plain text",
+   "result": "PASS",
+   "actual": "(404, 405)"
+  },
+  {
+   "id": "AC-07",
+   "tier": "S",
+   "desc": "the lock-out reply (429) uses the same envelope and says how long to wait",
+   "result": "PASS",
+   "actual": "(429, ['detail', 'error', 'request_id', 'retry_after'])"
+  },
+  {
+   "id": "OA-01",
+   "tier": "S",
+   "desc": "the document defines one shared error schema with error, detail and request_id",
+   "result": "PASS",
+   "actual": "['detail', 'error', 'fields', 'request_id', 'retry_after']"
+  },
+  {
+   "id": "OA-02",
+   "tier": "M",
+   "desc": "every status the API actually returns when probed with an empty or unknown request is declared for that operation",
+   "result": "PASS",
+   "actual": "0 of 38 operations: []"
+  },
+  {
+   "id": "OA-03",
+   "tier": "S",
+   "desc": "each declared 4xx/5xx response points at the shared error schema (not the framework's own)",
+   "result": "PASS",
+   "actual": "0: []"
+  },
+  {
+   "id": "OA-04",
+   "tier": "S",
+   "desc": "every operation that needs a sign-in or key declares 401",
+   "result": "PASS",
+   "actual": "0 missing: []"
+  },
+  {
+   "id": "OA-05",
+   "tier": "S",
+   "desc": "a bot can read the API description with its own key (no browser login), and nobody without a key or login can",
+   "result": "PASS",
+   "actual": "key 200, none 401"
+  }
+ ],
+ "weighted": 100.0
+}

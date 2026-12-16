@@ -1,0 +1,14 @@
+== cycle 1: short downtime
+scheduled {'JC_running_when_killed': 10, 'JA_due_during_short_downtime': 11}
+killing instance while JC is mid-flight
+-- after restart (short downtime ~60s)
+JC_running_when_killed: job 10 status=running started=2026-12-10T07:59:02.921352 finished=None attempts=[('pending', None), ('pending', None)]
+JA_due_during_short_downtime: job 11 status=running started=2026-12-10T08:00:04.958214 finished=None attempts=[('failed', 'wa_not_ready:disconnected'), ('pending', None)]
+== cycle 2: downtime longer than misfire_grace_time (300s)
+scheduled {'JC_running_when_killed': 10, 'JA_due_during_short_downtime': 11, 'JB_due_during_long_downtime': 12}
+-- after restart (downtime ~340s)
+JC_running_when_killed: job 10 status=running started=2026-12-10T07:59:02.921352 finished=None attempts=[('pending', None), ('pending', None)]
+JA_due_during_short_downtime: job 11 status=running started=2026-12-10T08:00:04.958214 finished=None attempts=[('failed', 'wa_not_ready:disconnected'), ('pending', None)]
+JB_due_during_long_downtime: job 12 status=scheduled started=None finished=None attempts=[]
+isolated instance stopped
+PHASE2_DONE

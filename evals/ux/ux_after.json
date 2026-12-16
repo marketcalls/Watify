@@ -1,0 +1,197 @@
+{
+ "checks": [
+  {
+   "id": "M-01",
+   "tier": "M",
+   "result": "PASS",
+   "desc": "no page scrolls sideways at 360, 768 or 1280 px (all 10 pages)",
+   "actual": "none"
+  },
+  {
+   "id": "M-02",
+   "tier": "M",
+   "result": "PASS",
+   "desc": "no control is smaller than 24 x 24 px at any size (WCAG 2.2 AA target size)",
+   "actual": "0 tiny controls"
+  },
+  {
+   "id": "M-03",
+   "tier": "S",
+   "result": "PASS",
+   "desc": "on a phone (360 px) at least 90% of buttons, inputs and nav links are 44 px tall or more",
+   "actual": "5% under 44px (14/294)"
+  },
+  {
+   "id": "M-04",
+   "tier": "M",
+   "result": "PASS",
+   "desc": "on a phone, History shows each job's status and its Details button without scrolling the table sideways",
+   "actual": "0 of 6 rows push status/Details off screen"
+  },
+  {
+   "id": "M-05",
+   "tier": "S",
+   "result": "PASS",
+   "desc": "on a phone, a 20-contact table shows every Remove button without sideways scrolling",
+   "actual": "20 buttons, 0 off screen"
+  },
+  {
+   "id": "M-06",
+   "tier": "C",
+   "result": "PASS",
+   "desc": "long group names, names with emoji and long links wrap or truncate inside their boxes on a phone",
+   "actual": "0 text boxes overflow"
+  },
+  {
+   "id": "A-01",
+   "tier": "M",
+   "result": "PASS",
+   "desc": "dark theme: no serious or critical accessibility violations (contrast, names, labels) on any page",
+   "actual": "0 nodes"
+  },
+  {
+   "id": "A-02",
+   "tier": "M",
+   "result": "PASS",
+   "desc": "light theme: no serious or critical accessibility violations on any page",
+   "actual": "0 nodes"
+  },
+  {
+   "id": "A-03",
+   "tier": "C",
+   "result": "PASS",
+   "desc": "no moderate or minor accessibility findings either (axe best practice rules)",
+   "actual": "none"
+  },
+  {
+   "id": "A-04",
+   "tier": "M",
+   "result": "PASS",
+   "desc": "every page has one h1, a main landmark, a language, a viewport tag and its own title",
+   "actual": "structure issues: none; 10/10 distinct titles"
+  },
+  {
+   "id": "A-05",
+   "tier": "S",
+   "result": "PASS",
+   "desc": "a skip-to-content link exists, points at real content, and shows when focused",
+   "actual": "Skip to content, target true, focused width 122"
+  },
+  {
+   "id": "A-06",
+   "tier": "S",
+   "result": "PASS",
+   "desc": "the current page is marked in the navigation (aria-current)",
+   "actual": "0 pages without"
+  },
+  {
+   "id": "A-07",
+   "tier": "S",
+   "result": "PASS",
+   "desc": "animations and transitions respect \"reduce motion\" (a prefers-reduced-motion rule exists)",
+   "actual": "reduced-motion css: true, animated elements: true"
+  },
+  {
+   "id": "A-08",
+   "tier": "S",
+   "result": "PASS",
+   "desc": "focused controls show a visible ring (outline or shadow), checked on 12 controls of the Send page",
+   "actual": "12/12"
+  },
+  {
+   "id": "A-09",
+   "tier": "M",
+   "result": "PASS",
+   "desc": "confirm dialogs are labelled modal dialogs: focus moves in, Tab stays inside, Escape closes, focus returns to the button",
+   "actual": "labelled true, focus in true, trap true, esc closes true, focus back true"
+  },
+  {
+   "id": "A-10",
+   "tier": "S",
+   "result": "PASS",
+   "desc": "a live region for messages exists on the page before a message appears (so screen readers announce it)",
+   "actual": "1 live regions on load"
+  },
+  {
+   "id": "A-11",
+   "tier": "S",
+   "result": "PASS",
+   "desc": "a failed sign-in is announced (role=alert) and the fields are marked invalid or described by the error",
+   "actual": "alert true, field linked true"
+  },
+  {
+   "id": "S-01",
+   "tier": "M",
+   "result": "PASS",
+   "desc": "a 503 database_busy / storage_unavailable is shown as a plain sentence with \"try again\", announced, never as a raw code",
+   "actual": "raw code shown false, friendly true, announced true"
+  },
+  {
+   "id": "S-02",
+   "tier": "S",
+   "result": "PASS",
+   "desc": "a recipient whose data was erased shows as \"(erased)\" (never blank, null or None) in the job details",
+   "actual": "shown"
+  },
+  {
+   "id": "S-03",
+   "tier": "M",
+   "result": "PASS",
+   "desc": "a partly accepted job shows a \"partly\" badge in words, and its Resend dialog explains who will be resent",
+   "actual": "badge true, button true, dialog true"
+  },
+  {
+   "id": "S-04",
+   "tier": "S",
+   "result": "PASS",
+   "desc": "an empty group explains what to do next instead of showing an empty table",
+   "actual": "add"
+  },
+  {
+   "id": "P-01",
+   "tier": "M",
+   "result": "PASS",
+   "desc": "the owner can export all their data from the website (an \"Export my data\" control that downloads GET /api/export)",
+   "actual": "on /profile, request made: true"
+  },
+  {
+   "id": "P-02",
+   "tier": "M",
+   "result": "PASS",
+   "desc": "the owner can erase a person by phone number from the website, after a confirm dialog, and is told it was done",
+   "actual": "confirm dialog true, request true, result announced true"
+  },
+  {
+   "id": "P-03",
+   "tier": "S",
+   "result": "PASS",
+   "desc": "the page says how long history is kept (retention in days, or \"until you delete it\")",
+   "actual": "note on /profile"
+  },
+  {
+   "id": "D-01",
+   "tier": "M",
+   "result": "PASS",
+   "desc": "the Dashboard \"Sent to WhatsApp (24h)\" tile equals the true number of messages accepted in the last 24 hours",
+   "actual": "tile 284, true 284"
+  },
+  {
+   "id": "D-02",
+   "tier": "S",
+   "result": "PASS",
+   "desc": "the \"Jobs today\" tile is also exact",
+   "actual": "tile 59, true 59"
+  },
+  {
+   "id": "D-03",
+   "tier": "S",
+   "result": "PASS",
+   "desc": "a summary endpoint GET /api/jobs/summary returns exact counts (sent_24h matches the database)",
+   "actual": "status 200, sent_24h 284"
+  }
+ ],
+ "weighted": 100,
+ "passed": 27,
+ "total": 27,
+ "must_fails": []
+}

@@ -3,7 +3,9 @@
 Two token types:
 - **access** -- HS256 signed with `settings.app_secret`. Short TTL
   (`jwt_access_minutes`, default 15). Used by the auth dependency
-  on every authed request.
+  on every authed request. Carries `rv`, a fingerprint of the user's
+  `refresh_secret`, so logout and credential changes revoke it at once
+  (see `session_binding`).
 - **refresh** -- HS256 signed with a composite key
   `settings.app_secret + user.refresh_secret`. Long TTL
   (`jwt_refresh_days`, default 7). Rotating `user.refresh_secret`
@@ -18,6 +20,8 @@ cannot be reused as an access token.
 
 from __future__ import annotations
 
+import hashlib
+import hmac
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
@@ -48,12 +52,40 @@ def _require_secret() -> str:
     return settings.app_secret
 
 
-def encode_access(user_id: int) -> str:
+def session_binding(refresh_secret: str) -> str:
+    """Short fingerprint of the user's current `refresh_secret`.
+
+    Carried in every access token as `rv`. Rotating the refresh secret
+    (logout, password or username change) changes the fingerprint, so
+    access tokens issued before the rotation stop verifying instead of
+    living on until their 15-minute expiry. Keyed with `app_secret` so the
+    token, which the browser can read, reveals nothing about the secret.
+    """
+    digest = hmac.new(
+        _require_secret().encode("utf-8"),
+        refresh_secret.encode("utf-8"),
+        hashlib.sha256,
+    ).hexdigest()
+    return digest[:16]
+
+
+def is_bound_to(payload: dict[str, Any], refresh_secret: str) -> bool:
+    """True iff the access token's `rv` matches the user's current secret.
+    A token with no `rv` (issued before this check existed) is not bound
+    and is refused: the caller signs in again."""
+    presented = payload.get("rv")
+    if not isinstance(presented, str):
+        return False
+    return hmac.compare_digest(presented, session_binding(refresh_secret))
+
+
+def encode_access(user_id: int, refresh_secret: str) -> str:
     secret = _require_secret()
     now = _now()
     payload: dict[str, Any] = {
         "sub": str(user_id),
         "typ": "access",
+        "rv": session_binding(refresh_secret),
         "iat": int(now.timestamp()),
         "exp": int((now + timedelta(minutes=settings.jwt_access_minutes)).timestamp()),
     }

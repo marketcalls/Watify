@@ -1,0 +1,20 @@
+[
+ {
+  "id": "ROB-06",
+  "dim": "robustness",
+  "check": "after kill -9 + restart: data intact and the session cookie still works",
+  "expected": "200 and the group created before the crash is present",
+  "actual": "200 314 groups",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "ROB-07",
+  "dim": "robustness",
+  "check": "server healthy after unclean restart",
+  "expected": "200 ok=true",
+  "actual": "200",
+  "result": "PASS",
+  "note": ""
+ }
+]

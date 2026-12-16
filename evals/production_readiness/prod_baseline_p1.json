@@ -1,0 +1,326 @@
+[
+ {
+  "id": "SEC-01",
+  "dim": "security",
+  "check": "API responses carry basic security headers (nosniff, frame, referrer, CSP)",
+  "expected": "4 of 4",
+  "actual": "0 of 4 []",
+  "result": "FAIL",
+  "note": "nginx adds 3 of them in production; the backend itself adds none"
+ },
+ {
+  "id": "SEC-02",
+  "dim": "security",
+  "check": "CORS allows only the configured origin, with credentials, never *",
+  "expected": "origin echoed once, none for evil, no *",
+  "actual": "ok=http://localhost:3000 evil=None creds=true",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "SEC-03",
+  "dim": "security",
+  "check": "session cookie is Secure when served over https (incl. behind a TLS proxy)",
+  "expected": "Secure set from proxy scheme",
+  "actual": "Secure is derived from request.url.scheme only; behind nginx that depends on uvicorn trusting X-Forwarded-Proto over the unix socket",
+  "result": "UNVERIFIED",
+  "note": "needs a Linux host with the real nginx + unix-socket setup; not reproducible on this machine"
+ },
+ {
+  "id": "SEC-03a",
+  "dim": "security",
+  "check": "over TCP from 127.0.0.1, X-Forwarded-Proto: https makes the cookie Secure",
+  "expected": "Secure flag present",
+  "actual": "[' HttpOnly; Max-Age=900; Path=/; SameSite=lax; Secure']",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "SEC-04",
+  "dim": "security",
+  "check": "SQL injection strings are stored/handled as plain text; no 5xx; tables intact",
+  "expected": "no 5xx, payload round-trips literally, list still works",
+  "actual": "codes=[201, 422, 201, 422, 201, 422, 201, 422] listed=200 literal=True",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "SEC-05",
+  "dim": "security",
+  "check": "HTML in user data returned as JSON with a JSON content type (no sniffing into HTML)",
+  "expected": "application/json",
+  "actual": "application/json",
+  "result": "PASS",
+  "note": "rendering safety on the page is React's default escaping; not browser-tested"
+ },
+ {
+  "id": "SEC-06",
+  "dim": "security",
+  "check": "errors do not leak stack traces, file paths or SQL",
+  "expected": "no leak in 5 error cases",
+  "actual": "clean",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "SEC-07",
+  "dim": "security",
+  "check": "a 3 MB request body is rejected, not processed",
+  "expected": "413 or 422",
+  "actual": "422",
+  "result": "PASS",
+  "note": "production nginx caps bodies at 10 MB; the backend has no cap of its own"
+ },
+ {
+  "id": "SEC-08",
+  "dim": "security",
+  "check": "API docs/schema are not public without login",
+  "expected": "401/404",
+  "actual": "/docs=200 /openapi.json=200",
+  "result": "FAIL",
+  "note": "left public by choice for bot building (see auth report); still a production exposure"
+ },
+ {
+  "id": "SEC-09",
+  "dim": "security",
+  "check": "weak new password is rejected",
+  "expected": "422",
+  "actual": "422",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "SEC-10",
+  "dim": "security",
+  "check": "log file holds no password or session token",
+  "expected": "neither present",
+  "actual": "pw=False token=False",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "SEC-11",
+  "dim": "security",
+  "check": "a flood of 150 authenticated reads is throttled somewhere (any 429)",
+  "expected": "some 429",
+  "actual": "0 x 429 in 2.5s",
+  "result": "FAIL",
+  "note": "only login/register/send are rate-limited"
+ },
+ {
+  "id": "SEC-12",
+  "dim": "security",
+  "check": "access token lifetime is short",
+  "expected": "<= 900 s",
+  "actual": "900",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "SEC-13",
+  "dim": "security",
+  "check": "path traversal and TRACE are refused",
+  "expected": "none return 200",
+  "actual": "[404, 405, 404]",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "SEC-14",
+  "dim": "security",
+  "check": "no known critical/high vulnerabilities in shipped dependencies (npm audit --omit=dev)",
+  "expected": "0 critical, 0 high",
+  "actual": "1 critical (next, direct), 4 high, 1 moderate; Python dependencies not scanned",
+  "result": "FAIL",
+  "note": "recorded from `npm audit` on 2026-12-11; pip-audit was not run (tool download was blocked)"
+ },
+ {
+  "id": "SEC-15",
+  "dim": "security",
+  "check": ".env, databases and WhatsApp session files are git-ignored",
+  "expected": "all ignored",
+  "actual": "all ignored",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "SEC-16",
+  "dim": "security",
+  "check": "production install terminates TLS and adds HSTS, frame and nosniff headers (nginx)",
+  "expected": "present",
+  "actual": "['Strict-Transport-Security', 'X-Frame-Options', 'X-Content-Type-Options']",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "SEC-17",
+  "dim": "security",
+  "check": "WhatsApp session at rest is encrypted",
+  "expected": "encryption module present",
+  "actual": "session_crypto.py (Fernet/cryptography) present",
+  "result": "PASS",
+  "note": "presence only; strength not reviewed"
+ },
+ {
+  "id": "SEC-18",
+  "dim": "security",
+  "check": "the API key has scope limits, rotation or per-caller audit",
+  "expected": "any of the three",
+  "actual": "one shared key, full API access, no log of use",
+  "result": "FAIL",
+  "note": "design choice recorded in the auth report; matters once several agents share it"
+ },
+ {
+  "id": "PRD-01",
+  "dim": "production",
+  "check": "health reports dependencies (database, scheduler, WhatsApp link)",
+  "expected": "db + scheduler + whatsapp keys",
+  "actual": "['app_fingerprint', 'ok', 'registered', 'service', 'version']",
+  "result": "FAIL",
+  "note": "health is liveness only; the WhatsApp link state is a separate authenticated call"
+ },
+ {
+  "id": "PRD-02",
+  "dim": "production",
+  "check": "backend automated tests exist and run in CI",
+  "expected": "tests + CI",
+  "actual": "no backend test suite (only smoke scripts); no CI workflow; frontend has 2 test files",
+  "result": "FAIL",
+  "note": ""
+ },
+ {
+  "id": "PRD-03",
+  "dim": "production",
+  "check": "database migrations are versioned (Alembic or equivalent)",
+  "expected": "migration tool",
+  "actual": "none found (grep alembic)",
+  "result": "FAIL",
+  "note": "schema is created at startup; a schema change on an existing install has no upgrade path"
+ },
+ {
+  "id": "PRD-04",
+  "dim": "production",
+  "check": "backup of the database and WhatsApp session is scripted",
+  "expected": "backup in installer",
+  "actual": "BACKUP_DIR defined in install.sh",
+  "result": "PASS",
+  "note": "presence only; restore was not rehearsed"
+ },
+ {
+  "id": "PRD-05",
+  "dim": "production",
+  "check": "services restart themselves and run as a non-root user (systemd)",
+  "expected": "Restart=always + User=",
+  "actual": "[True, True]",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "PRD-06",
+  "dim": "production",
+  "check": "logs rotate and redact phone numbers",
+  "expected": "rotating handler + redaction",
+  "actual": "[True, True]",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "PRD-07",
+  "dim": "production",
+  "check": "per-request ids / structured logs for tracing an incident",
+  "expected": "request id in log lines",
+  "actual": "single-line text format, no request id",
+  "result": "FAIL",
+  "note": ""
+ },
+ {
+  "id": "PRD-08",
+  "dim": "production",
+  "check": "metrics or alerting hook (failed sends, WhatsApp disconnects)",
+  "expected": "any",
+  "actual": "none found",
+  "result": "FAIL",
+  "note": "matches requirement gap D-06 'disconnect alerts'"
+ },
+ {
+  "id": "PRD-09",
+  "dim": "production",
+  "check": "dependency versions are locked",
+  "expected": "uv.lock and package-lock.json",
+  "actual": "[True, True]",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "PRD-10",
+  "dim": "production",
+  "check": "README documents install, configuration variables and operations",
+  "expected": "all three",
+  "actual": "['install', 'WATIFY_', 'update']",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "PRD-11",
+  "dim": "production",
+  "check": "misconfiguration fails loudly (no secret -> 503, not open)",
+  "expected": "503",
+  "actual": "verified by auth eval AU-13 (503)",
+  "result": "PASS",
+  "note": "from auth eval"
+ },
+ {
+  "id": "PRD-12",
+  "dim": "production",
+  "check": "single worker, single process by design (scheduler + WhatsApp thread)",
+  "expected": "documented limit, no HA",
+  "actual": "--workers 1 in unit; no failover; one WhatsApp account",
+  "result": "FAIL",
+  "note": "acceptable for one operator; a hard ceiling for 'agents at scale'"
+ },
+ {
+  "id": "ROB-01",
+  "dim": "robustness",
+  "check": "107 malformed requests (bad JSON, wrong types, huge ints, odd ids) cause no 5xx",
+  "expected": "0 server errors",
+  "actual": "4 server errors [('GET', '/api/groups/99999999999999999999', 500), ('GET', '/api/jobs/99999999999999999999', 500), ('DELETE', '/api/groups/99999999999999999999', 500), ('DELETE', '/api/jobs/99999999999999999999', 500)]",
+  "result": "FAIL",
+  "note": ""
+ },
+ {
+  "id": "ROB-02",
+  "dim": "robustness",
+  "check": "40 parallel group creations: all succeed, none lost, no 5xx",
+  "expected": "40 x 201, 40 stored",
+  "actual": "[201] stored=40",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "ROB-03",
+  "dim": "robustness",
+  "check": "20 simultaneous identical creates: duplicates refused cleanly (409), no 5xx",
+  "expected": "1 stored, rest 409",
+  "actual": "[201, 409] stored=1",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "ROB-04",
+  "dim": "robustness",
+  "check": "unicode, RTL, emoji, blank and control-character names handled without 5xx",
+  "expected": "<500 for all",
+  "actual": "[201, 201, 201, 422, 201, 201]",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "ROB-05",
+  "dim": "robustness",
+  "check": "listing 300+ groups stays fast",
+  "expected": "< 1.0 s",
+  "actual": "0.19s for 314 groups",
+  "result": "PASS",
+  "note": ""
+ }
+]

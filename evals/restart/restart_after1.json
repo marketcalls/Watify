@@ -1,0 +1,107 @@
+[
+ {
+  "id": "RS-00",
+  "tier": "S",
+  "desc": "precondition: job was running when the backend was killed",
+  "result": "PASS",
+  "actual": "failed"
+ },
+ {
+  "id": "RS-01",
+  "tier": "M",
+  "desc": "after restart the interrupted job is not left 'running'",
+  "result": "PASS",
+  "actual": "failed"
+ },
+ {
+  "id": "RS-02",
+  "tier": "M",
+  "desc": "its unsent recipients are not left 'pending'",
+  "result": "PASS",
+  "actual": "[('failed', 'interrupted: backend stopped before this message was confirmed sent'), ('failed', 'interrupted: backend stopped before this message was confirmed sent'), ('failed', 'interrupted: backend stopped before this message was confirmed sent')]"
+ },
+ {
+  "id": "RS-03",
+  "tier": "S",
+  "desc": "the interrupted recipients say why (interrupted)",
+  "result": "PASS",
+  "actual": "[('failed', 'interrupted: backend stopped before this message was confirmed sent'), ('failed', 'interrupted: backend stopped before this message was confirmed sent'), ('failed', 'interrupted: backend stopped before this message was confirmed sent')]"
+ },
+ {
+  "id": "RS-04",
+  "tier": "S",
+  "desc": "the interrupted job has a finished time",
+  "result": "PASS",
+  "actual": "2026-12-11T06:05:45.852636Z"
+ },
+ {
+  "id": "RS-05",
+  "tier": "M",
+  "desc": "the interrupted job is not resumed (no repeat sends)",
+  "result": "PASS",
+  "actual": "failed [('failed', 'interrupted: backend stopped before this message was confirmed sent'), ('failed', 'interrupted: backend stopped before this message was confirmed sent'), ('failed', 'interrupted: backend stopped before this message was confirmed sent')]"
+ },
+ {
+  "id": "RS-06",
+  "tier": "M",
+  "desc": "a job missed by more than the grace is marked 'missed', not run and not left 'scheduled'",
+  "result": "PASS",
+  "actual": "missed attempts=0"
+ },
+ {
+  "id": "RS-07",
+  "tier": "S",
+  "desc": "a missed job is final (cancel says already terminal)",
+  "result": "PASS",
+  "actual": "409"
+ },
+ {
+  "id": "RS-08",
+  "tier": "M",
+  "desc": "a job late by less than the grace still runs after restart",
+  "result": "PASS",
+  "actual": "running attempts=2"
+ },
+ {
+  "id": "RS-09",
+  "tier": "M",
+  "desc": "a job due in the future survives a restart and fires on time (regression)",
+  "result": "PASS",
+  "actual": "running attempts=2"
+ },
+ {
+  "id": "RS-10",
+  "tier": "S",
+  "desc": "a cancelled scheduled job stays cancelled and never sends",
+  "result": "PASS",
+  "actual": "cancelled attempts=0"
+ },
+ {
+  "id": "RS-11",
+  "tier": "M",
+  "desc": "an old job that never got scheduled is marked 'missed', not pending forever",
+  "result": "PASS",
+  "actual": "missed"
+ },
+ {
+  "id": "RS-12",
+  "tier": "S",
+  "desc": "a recent job that lost its schedule entry is queued and runs",
+  "result": "PASS",
+  "actual": "running attempts=2"
+ },
+ {
+  "id": "RS-13",
+  "tier": "M",
+  "desc": "finished jobs are untouched by the startup check (regression)",
+  "result": "PASS",
+  "actual": "{'completed': 'completed', 'failed': 'failed', 'cancelled': 'cancelled'}"
+ },
+ {
+  "id": "RS-14",
+  "tier": "S",
+  "desc": "a restart with nothing to repair is quick",
+  "result": "PASS",
+  "actual": "2.6s"
+ }
+]

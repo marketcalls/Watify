@@ -1,0 +1,209 @@
+[
+ {
+  "id": "DI-01",
+  "dim": "integrity",
+  "check": "deleting a group removes its contacts, jobs, attempts and the scheduled trigger",
+  "expected": "204; 0 contacts, 0 jobs, 0 attempts; scheduler entry gone",
+  "actual": "204 contacts=0 jobs=0 attempts=0 scheduler 1->0",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "DI-02",
+  "dim": "integrity",
+  "check": "the same person in two phone formats (or typed twice) is stored once",
+  "expected": "2nd and 3rd refused (409); 1 stored",
+  "actual": "201,201,201 stored=3",
+  "result": "FAIL",
+  "note": "a duplicate means the person is messaged twice per job"
+ },
+ {
+  "id": "DI-03",
+  "dim": "integrity",
+  "check": "the per-group contact limit holds under 40 parallel adds (no race past the limit)",
+  "expected": "stored <= limit, no 5xx",
+  "actual": "stored=31 codes=[201, 409]",
+  "result": "FAIL",
+  "note": "limit is WATIFY_GROUP_MAX_CONTACTS (default 20)"
+ },
+ {
+  "id": "DI-04",
+  "dim": "integrity",
+  "check": "API timestamps carry a time zone (not ambiguous naive strings)",
+  "expected": "all aware",
+  "actual": "['2026-12-11T04:30:12.812414', '2026-12-11T04:30:12.838552']",
+  "result": "FAIL",
+  "note": ""
+ },
+ {
+  "id": "DI-05",
+  "dim": "integrity",
+  "check": "job detail and job list do not expose full phone numbers",
+  "expected": "no 9812345678 in either",
+  "actual": "redacted",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "DI-06",
+  "dim": "integrity",
+  "check": "duplicate group names (rename, and different case) handled without 5xx",
+  "expected": "409/422 for rename; no 5xx",
+  "actual": "rename=409 case=201",
+  "result": "PASS",
+  "note": "case-variant create returned 201 (201 means 'Test' and 'test' can coexist)"
+ },
+ {
+  "id": "API-01",
+  "dim": "api",
+  "check": "every error response has the same shape (so a bot parses one format)",
+  "expected": "1 shape",
+  "actual": "3 shapes: {'404 group': (404, ('detail', 'error')), '409 dup': (409, ('detail', 'error')), '422 body': (422, ('detail',)), '404 job': (404, ('detail', 'error')), '401': (401, ('detail', 'error')), '409 wa': (409, ('error', 'state'))}",
+  "result": "FAIL",
+  "note": ""
+ },
+ {
+  "id": "API-02",
+  "dim": "api",
+  "check": "every status the API returns is declared in its OpenAPI document",
+  "expected": "0 undeclared",
+  "actual": "5 of 17 operations: [('GET', '/api/groups/{group_id}', 404), ('DELETE', '/api/groups/{group_id}', 404), ('DELETE', '/api/groups/{group_id}/contacts/{contact_id}', 404), ('GET', '/api/jobs/{job_id}', 404), ('DELETE', '/api/jobs/{job_id}', 404)]",
+  "result": "FAIL",
+  "note": "bots generated from the schema will not expect 404/409/429"
+ },
+ {
+  "id": "API-03",
+  "dim": "api",
+  "check": "list endpoints support paging or filtering (limit, status, since)",
+  "expected": "limit=1 returns 1 row",
+  "actual": "4 rows",
+  "result": "FAIL",
+  "note": ""
+ },
+ {
+  "id": "SE-01",
+  "dim": "sending",
+  "check": "a send that reaches nobody ends as `failed`, with every attempt failed and an error recorded",
+  "expected": "failed; all attempts failed",
+  "actual": "failed ['failed', 'failed'] wa_not_ready:disconnected",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "SE-02",
+  "dim": "sending",
+  "check": "an identical send submitted twice is refused or de-duplicated",
+  "expected": "second refused / same job",
+  "actual": "201 id=6; 201 id=7",
+  "result": "FAIL",
+  "note": ""
+ },
+ {
+  "id": "SE-03",
+  "dim": "sending",
+  "check": "sending to an empty group is refused",
+  "expected": "4xx",
+  "actual": "422",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "SE-04",
+  "dim": "sending",
+  "check": "a schedule time in the past is refused, not silently accepted",
+  "expected": "4xx",
+  "actual": "422 {\"error\":\"schedule_in_past\",\"detail\":\"schedule_in_past\"}",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "SE-05",
+  "dim": "sending",
+  "check": "message length limit is enforced exactly (4096 ok, 4097 refused)",
+  "expected": "201, 422",
+  "actual": "201, 422",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "SE-06",
+  "dim": "sending",
+  "check": "min delay greater than max delay is refused",
+  "expected": "422",
+  "actual": "422",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "SE-07",
+  "dim": "sending",
+  "check": "an API caller cannot set a 1-second gap on a 300-person send (WhatsApp throttling guard)",
+  "expected": "refused or floored",
+  "actual": "201 (min delay 1 s accepted)",
+  "result": "FAIL",
+  "note": "the UI default is 3-30 s; the API accepts 1 s, so a bot can send as fast as it likes"
+ },
+ {
+  "id": "SE-08",
+  "dim": "sending",
+  "check": "cancelling a scheduled job works and leaves a readable record",
+  "expected": "204 then status cancelled",
+  "actual": "204 then 200 cancelled",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "PF-01",
+  "dim": "performance",
+  "check": "list 300+ groups: p95 under 300 ms over 60 calls",
+  "expected": "< 0.3 s",
+  "actual": "median 97 ms, p95 107 ms",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "PF-02",
+  "dim": "performance",
+  "check": "creating a send job returns promptly (p95 under 1 s)",
+  "expected": "< 1 s",
+  "actual": "p95 39 ms",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "PF-03",
+  "dim": "performance",
+  "check": "200 mixed requests on 10 threads: no errors, p95 under 1 s",
+  "expected": "0 errors, p95 < 1 s",
+  "actual": "errors=[] p95 1146 ms total 7.2s",
+  "result": "FAIL",
+  "note": ""
+ },
+ {
+  "id": "PF-04",
+  "dim": "performance",
+  "check": "GET /api/jobs with ~1,000 jobs stays under 1 s",
+  "expected": "< 1 s",
+  "actual": "1.13 s for 1019 jobs (seeded in 27s, codes [201, 500])",
+  "result": "FAIL",
+  "note": "unpaged; grows with every campaign ever sent"
+ },
+ {
+  "id": "DI-07",
+  "dim": "integrity",
+  "check": "after all of the above, the database passes integrity and foreign-key checks",
+  "expected": "ok, no violations",
+  "actual": "ok, 0 violations",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "API-04",
+  "dim": "api",
+  "check": "a 429 carries Retry-After that matches the real wait",
+  "expected": "header present",
+  "actual": "429 retry-after=60 body={\"error\":\"rate_limited\",\"detail\":\"5 per 1 minute\",\"retry_after\":60}",
+  "result": "PASS",
+  "note": "the real lockout may be longer than the advertised 60 s (earlier G-06)"
+ }
+]

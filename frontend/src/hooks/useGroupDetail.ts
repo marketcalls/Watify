@@ -15,9 +15,9 @@ export function useGroupDetail(id: number | null) {
     refreshInterval: 0,
   });
 
-  async function addContact(name: string, phone: string) {
+  async function addContact(name: string, phone: string, consentSource?: string) {
     if (id == null) throw new Error("no group selected");
-    await groups.addContact(id, name, phone);
+    await groups.addContact(id, name, phone, consentSource);
     await mutate(k);
     await mutate("/api/groups");
   }

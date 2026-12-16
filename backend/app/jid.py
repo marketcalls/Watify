@@ -2,35 +2,96 @@
 
 wars accepts E.164 forms like '919876543210', '+91 98765 43210', or full
 JIDs. For storage and equality we normalize everything to a digits-only
-string. This module is also the one place that decides what counts as a
-valid recipient phone.
+string with the country code included. This module is also the one place
+that decides what counts as a valid recipient phone.
 """
 
 import re
 
-_NON_DIGIT_RE = re.compile(r"\D")
+_NON_DIGIT_RE = re.compile(r"\D")  # used only for redaction (display), never for validation
+_SEPARATORS_RE = re.compile(r"[\s\-().]")  # characters people type between digit groups
 
-MIN_DIGITS = 6
+MIN_DIGITS = 7  # shortest real E.164 numbers, country code included
 MAX_DIGITS = 15  # E.164 max
+NATIONAL_DIGITS = 10  # length of a national number the default country code may complete
 
 
 class InvalidPhoneError(ValueError):
     """Raised when a phone string cannot be normalized to a valid E.164 digit run."""
 
 
-def normalize_phone(raw: str) -> str:
-    """Return digits-only phone, validated for length.
+class _Unset:
+    pass
 
-    Strips '+', spaces, dashes, parens, and any other non-digit chars.
-    Raises InvalidPhoneError if the result is not 6-15 digits.
+
+_UNSET = _Unset()
+
+
+def normalize_phone(raw: str, default_country_code: "str | None | _Unset" = _UNSET) -> str:
+    """Return the number as digits only, country code included, or raise.
+
+    A recipient must be unambiguous, because WhatsApp rejects numbers without a
+    country code and Watify only learns that later. Accepted forms:
+
+      +91 98765 43210    explicit international form (spaces, - ( ) . allowed)
+      0091 98765 43210   international dialling prefix `00`
+      919876543210       11-15 digits that start with a country code
+
+    Refused, with a message saying what to do: a bare national number
+    (`9876543210`, `09876543210`), letters, non-ASCII digits, a second `+`,
+    a country code starting with 0, and anything outside 7-15 digits.
+
+    Opt-in: when a default country code is configured (WATIFY_DEFAULT_COUNTRY_CODE,
+    for example `91`), a bare 10-digit number, with or without a leading `0`,
+    is completed with it. Nothing else is guessed. Pass `default_country_code`
+    explicitly to override the setting (`""` forces strict mode).
     """
     if raw is None:
         raise InvalidPhoneError("phone is required")
-    digits = _NON_DIGIT_RE.sub("", str(raw))
+    if isinstance(default_country_code, _Unset):
+        from app.settings import settings  # local import: settings must not depend on this module
+
+        default_country_code = settings.default_country_code
+    cc = (default_country_code or "").lstrip("+")
+
+    text = _SEPARATORS_RE.sub("", str(raw).strip())
+    plus = text.startswith("+")
+    body = text[1:] if plus else text
+    # ASCII digits only: str.isdigit() alone also accepts Arabic-Indic, Devanagari etc.
+    if not body or not body.isascii() or not body.isdigit():
+        raise InvalidPhoneError(
+            "phone may contain only digits, spaces, dashes, brackets and one leading +"
+        )
+
+    if plus:
+        digits = body
+    elif body.startswith("00"):
+        digits = body[2:]  # international dialling prefix
+    elif body.startswith("0"):
+        national = body[1:]  # trunk prefix: a national-format number
+        if cc and len(national) == NATIONAL_DIGITS:
+            digits = cc + national
+        else:
+            raise InvalidPhoneError(
+                "phone is in national format (leading 0); write it with the country "
+                "code, for example +91 98765 43210"
+            )
+    elif cc and len(body) == NATIONAL_DIGITS:
+        digits = cc + body
+    elif len(body) < NATIONAL_DIGITS + 1:
+        raise InvalidPhoneError(
+            f"phone has no country code ({len(body)} digits); write it as "
+            "+<country code><number>, for example +91 98765 43210"
+        )
+    else:
+        digits = body  # 11-15 digits: taken as already starting with a country code
+
+    if digits.startswith("0"):
+        raise InvalidPhoneError("a country code cannot start with 0")
     n = len(digits)
     if n < MIN_DIGITS or n > MAX_DIGITS:
         raise InvalidPhoneError(
-            f"phone must be {MIN_DIGITS}-{MAX_DIGITS} digits after normalization (got {n})"
+            f"phone must be {MIN_DIGITS}-{MAX_DIGITS} digits including the country code (got {n})"
         )
     return digits
 

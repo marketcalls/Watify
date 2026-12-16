@@ -53,7 +53,7 @@ export default function RegisterPage() {
             kind: "validation",
             message: "The backend rejected the form. Check username and password.",
           });
-        else setErr({ kind: "generic", message: `HTTP ${e.status}` });
+        else setErr({ kind: "generic", message: e.status === 0 ? e.message : `HTTP ${e.status}` });
       } else {
         setErr({ kind: "generic", message: e instanceof Error ? e.message : "network error" });
       }
@@ -88,7 +88,7 @@ export default function RegisterPage() {
         will not be able to reset it from this UI.
       </p>
 
-      <form onSubmit={onSubmit} className="space-y-4" noValidate>
+      <form method="post" onSubmit={onSubmit} className="space-y-4" noValidate>
         <div>
           <label htmlFor="username" className="block text-sm font-medium mb-1">
             Username
@@ -119,7 +119,7 @@ export default function RegisterPage() {
             onChange={(e) => setPassword(e.target.value)}
             className="w-full rounded border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 py-2 text-sm"
           />
-          <p className="mt-1 text-xs text-zinc-500">At least 12 characters.</p>
+          <p className="mt-1 text-xs text-zinc-600 dark:text-zinc-400">At least 12 characters.</p>
         </div>
         <div>
           <label htmlFor="confirm" className="block text-sm font-medium mb-1">

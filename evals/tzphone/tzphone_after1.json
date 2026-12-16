@@ -1,0 +1,335 @@
+[
+ {
+  "id": "TZ-01",
+  "dim": "timezone",
+  "check": "every `*_at` time the API returns carries an explicit zone (Z or +hh:mm)",
+  "expected": "0 zone-less of N",
+  "actual": "0 zone-less of 12: []",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "TZ-02",
+  "dim": "timezone",
+  "check": "19:00 at +05:30 (IST) is the same instant as 13:30 UTC",
+  "expected": "scheduled_at is the instant 2026-12-20T13:30:00Z, with a zone",
+  "actual": "201 2026-12-20T13:30:00Z",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "TZ-03",
+  "dim": "timezone",
+  "check": "an explicit Z (UTC) time round-trips unchanged",
+  "expected": "scheduled_at is the instant 2026-12-20T13:30:00Z, with a zone",
+  "actual": "201 2026-12-20T13:30:00Z",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "TZ-06",
+  "dim": "timezone",
+  "check": "a negative offset (-08:00) converts correctly",
+  "expected": "scheduled_at is the instant 2026-12-20T13:30:00Z, with a zone",
+  "actual": "201 2026-12-20T13:30:00Z",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "TZ-05",
+  "dim": "timezone",
+  "check": "the scheduler will actually fire at the right instant for all three (read from the job store)",
+  "expected": "13:30 UTC for each",
+  "actual": "{'TZ-02': '13:30', 'TZ-03': '13:30', 'TZ-06': '13:30'}",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "TZ-04",
+  "dim": "timezone",
+  "check": "a time with no zone is refused with a clear message, not guessed",
+  "expected": "422 (TZ-04 also names the zone problem)",
+  "actual": "422 schedule has no time zone offset; add one so the time is unambiguous (for IST write +05:30",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "TZ-07",
+  "dim": "timezone",
+  "check": "a date with no time or zone is refused",
+  "expected": "422 (TZ-04 also names the zone problem)",
+  "actual": "422 schedule has no time zone offset; add one so the time is unambiguous (for IST write +05:30",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "TZ-08",
+  "dim": "timezone",
+  "check": "free text is refused",
+  "expected": "422 (TZ-04 also names the zone problem)",
+  "actual": "422 schedule must be 'now' or an ISO 8601 date and time with a zone, for example 2026-12-20T19",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "TZ-09",
+  "dim": "timezone",
+  "check": "a time in the past is still refused (regression guard)",
+  "expected": "422",
+  "actual": "422",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "PH-01",
+  "dim": "phone",
+  "check": "a bare 10-digit number (no country code) is refused, and the message says to add the country code",
+  "expected": "422",
+  "actual": "422 {\"error\":\"phone has no country code (10 digits); write it as +<country code><number>, for ",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "PH-02a",
+  "dim": "phone",
+  "check": "international form accepted and stored as digits only: '+91 98765 43210'",
+  "expected": "201 919876543210",
+  "actual": "201 919876543210",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "PH-02b",
+  "dim": "phone",
+  "check": "international form accepted and stored as digits only: '+919876543210'",
+  "expected": "201 919876543210",
+  "actual": "201 919876543210",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "PH-02c",
+  "dim": "phone",
+  "check": "international form accepted and stored as digits only: '00919876543210'",
+  "expected": "201 919876543210",
+  "actual": "201 919876543210",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "PH-02d",
+  "dim": "phone",
+  "check": "international form accepted and stored as digits only: '919876543210'",
+  "expected": "201 919876543210",
+  "actual": "201 919876543210",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "PH-02e",
+  "dim": "phone",
+  "check": "international form accepted and stored as digits only: '+91-98765-43210'",
+  "expected": "201 919876543210",
+  "actual": "201 919876543210",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "PH-02f",
+  "dim": "phone",
+  "check": "international form accepted and stored as digits only: '(+91) 98765 43210'",
+  "expected": "201 919876543210",
+  "actual": "201 919876543210",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "PH-03",
+  "dim": "phone",
+  "check": "national format with a leading 0 is refused",
+  "expected": "422",
+  "actual": "422 {\"error\":\"phone is in national format (leading 0); write it with the country code, for exa",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "PH-04a",
+  "dim": "phone",
+  "check": "Arabic-Indic digits are refused",
+  "expected": "422",
+  "actual": "422 {\"error\":\"phone may contain only digits, spaces, dashes, brackets and one leading +\",\"deta",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "PH-04b",
+  "dim": "phone",
+  "check": "Devanagari digits with +91 are refused",
+  "expected": "422",
+  "actual": "422 {\"error\":\"phone may contain only digits, spaces, dashes, brackets and one leading +\",\"deta",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "PH-05a",
+  "dim": "phone",
+  "check": "letters or misplaced symbols are refused: '98765abcde12'",
+  "expected": "422",
+  "actual": "422 {\"error\":\"phone may contain only digits, spaces, dashes, brackets and one leading +\",\"deta",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "PH-05b",
+  "dim": "phone",
+  "check": "letters or misplaced symbols are refused: '+91 98765 4321O'",
+  "expected": "422",
+  "actual": "422 {\"error\":\"phone may contain only digits, spaces, dashes, brackets and one leading +\",\"deta",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "PH-05c",
+  "dim": "phone",
+  "check": "letters or misplaced symbols are refused: '++919876543210'",
+  "expected": "422",
+  "actual": "422 {\"error\":\"phone may contain only digits, spaces, dashes, brackets and one leading +\",\"deta",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "PH-05d",
+  "dim": "phone",
+  "check": "letters or misplaced symbols are refused: '+91+9876543210'",
+  "expected": "422",
+  "actual": "422 {\"error\":\"phone may contain only digits, spaces, dashes, brackets and one leading +\",\"deta",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "PH-05e",
+  "dim": "phone",
+  "check": "letters or misplaced symbols are refused: '919876543210x'",
+  "expected": "422",
+  "actual": "422 {\"error\":\"phone may contain only digits, spaces, dashes, brackets and one leading +\",\"deta",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "PH-06a",
+  "dim": "phone",
+  "check": "6 digits is too short",
+  "expected": "422",
+  "actual": "422 {\"error\":\"phone must be 7-15 digits including the country code (got 6)\",\"detail\":\"phone mu",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "PH-06b",
+  "dim": "phone",
+  "check": "7 digits (shortest real numbers) is accepted with a +",
+  "expected": "201 1234567",
+  "actual": "201 1234567",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "PH-07a",
+  "dim": "phone",
+  "check": "15 digits (E.164 maximum) is accepted",
+  "expected": "201 123456789012345",
+  "actual": "201 123456789012345",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "PH-07b",
+  "dim": "phone",
+  "check": "16 digits is refused",
+  "expected": "422",
+  "actual": "422 {\"error\":\"phone must be 7-15 digits including the country code (got 16)\",\"detail\":\"phone m",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "PH-08",
+  "dim": "phone",
+  "check": "a country code can not start with 0",
+  "expected": "422",
+  "actual": "422 {\"error\":\"a country code cannot start with 0\",\"detail\":\"a country code cannot start with 0",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "PH-09",
+  "dim": "phone",
+  "check": "the same person added twice (any format) is stored once; later attempts get 409",
+  "expected": "201, 409, 409; 1 stored",
+  "actual": "201,409,409 stored=1",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "PH-10",
+  "dim": "phone",
+  "check": "bulk add names the bad row and why (country code), and adds nothing from that batch",
+  "expected": "422, index 1, mentions country",
+  "actual": "422 [{'index': 1, 'reason': 'phone has no country code (10 digits); write it as +<country code><number>, for example +91 98765 43210'}]",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "PH-11",
+  "dim": "phone",
+  "check": "bulk add treats two formats of one number as one (regression guard)",
+  "expected": "1 inserted, 1 skipped",
+  "actual": "201 ins=1 skip=1",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "PH-13a",
+  "dim": "phone",
+  "check": "with a default country code (91): a bare 10-digit number gets 91",
+  "expected": "201 919876543210",
+  "actual": "201 919876543210",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "PH-13b",
+  "dim": "phone",
+  "check": "with a default country code: a leading-0 national number gets 91",
+  "expected": "201 919876543210",
+  "actual": "201 919876543210",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "PH-13c",
+  "dim": "phone",
+  "check": "with a default country code: a number already holding 91 is not double-prefixed",
+  "expected": "201 919876543210",
+  "actual": "201 919876543210",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "PH-13d",
+  "dim": "phone",
+  "check": "with a default country code: an explicit other country (+1) is left alone",
+  "expected": "201 14155552671",
+  "actual": "201 14155552671",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "PH-13e",
+  "dim": "phone",
+  "check": "with a default country code: 9 digits is still refused (not guessed)",
+  "expected": "422",
+  "actual": "422 {\"error\":\"phone has no country code (9 digits); write it as +<country code><number>, for e",
+  "result": "PASS",
+  "note": ""
+ }
+]

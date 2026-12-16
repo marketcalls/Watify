@@ -14,7 +14,8 @@ export function useWaState() {
       // 2s while disconnected to detect background state changes; off otherwise.
       if (phase === "pairing") return 1000;
       if (phase === "disconnected") return 2000;
-      return 0;
+      // Ready: still look every 15 s, so a dropped link is noticed without a reload.
+      return 15000;
     },
     revalidateOnFocus: false,
     shouldRetryOnError: true,

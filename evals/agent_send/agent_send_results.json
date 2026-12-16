@@ -1,0 +1,182 @@
+[
+ {
+  "id": "setup.login",
+  "pass": true,
+  "note": "200"
+ },
+ {
+  "id": "A1 a key without send:create is refused",
+  "pass": true,
+  "note": "403"
+ },
+ {
+  "id": "A2 a key must send an Idempotency-Key",
+  "pass": true,
+  "note": "400"
+ },
+ {
+  "id": "A3 a malformed Idempotency-Key is refused",
+  "pass": true,
+  "note": "400"
+ },
+ {
+  "id": "A4 a delay under the 5 s floor is refused",
+  "pass": true,
+  "note": "422"
+ },
+ {
+  "id": "A5 a key's send is held: 201 awaiting_approval",
+  "pass": true,
+  "note": "201 awaiting_approval"
+ },
+ {
+  "id": "A6 nothing is scheduled to run before approval",
+  "pass": true,
+  "note": "0"
+ },
+ {
+  "id": "A7 the recipients are fixed (copied) when it is asked for",
+  "pass": true,
+  "note": "(20, 20)"
+ },
+ {
+  "id": "A8 the same Idempotency-Key and body returns the same job, 200",
+  "pass": true,
+  "note": "200"
+ },
+ {
+  "id": "A9 the same key with a different body is 409",
+  "pass": true,
+  "note": "409"
+ },
+ {
+  "id": "A10 idempotency is per key: another key makes its own job",
+  "pass": true,
+  "note": "201"
+ },
+ {
+  "id": "A11 8 parallel retries create exactly one job",
+  "pass": true,
+  "note": "[201, 200, 200, 200, 200, 200, 200, 200]"
+ },
+ {
+  "id": "A12 a key cannot approve (browser only)",
+  "pass": true,
+  "note": "403"
+ },
+ {
+  "id": "A13 deleting a contact after the ask does not change the approved audience",
+  "pass": true,
+  "note": "20"
+ },
+ {
+  "id": "A14 the owner approves: status scheduled, approved_at set",
+  "pass": true,
+  "note": "200 scheduled"
+ },
+ {
+  "id": "A15 approval puts it on the scheduler",
+  "pass": true,
+  "note": "1"
+ },
+ {
+  "id": "A16 approving twice is 409",
+  "pass": true,
+  "note": "409"
+ },
+ {
+  "id": "A17 rejecting an approved job is 409",
+  "pass": true,
+  "note": "409"
+ },
+ {
+  "id": "A18 reject cancels and skips every recipient",
+  "pass": true,
+  "note": "{'total': 19, 'pending': 0, 'sent': 0, 'failed': 0, 'skipped': 19}"
+ },
+ {
+  "id": "A19 a rejected job cannot be approved afterwards",
+  "pass": true,
+  "note": "409"
+ },
+ {
+  "id": "A20 approve and reject at once: exactly one wins",
+  "pass": true,
+  "note": "[200, 409, 409, 409]"
+ },
+ {
+  "id": "A21 a key can cancel its own held job",
+  "pass": true,
+  "note": "204 cancelled"
+ },
+ {
+  "id": "A22 jobs can be filtered by status",
+  "pass": true,
+  "note": "2"
+ },
+ {
+  "id": "A23 filter by group and limit",
+  "pass": true,
+  "note": "200"
+ },
+ {
+  "id": "A24 the website's own send is not held for approval",
+  "pass": true,
+  "note": "201 scheduled"
+ },
+ {
+  "id": "A25 a key with optout:write adds a number",
+  "pass": true,
+  "note": "201"
+ },
+ {
+  "id": "A26 adding it again is harmless (200)",
+  "pass": true,
+  "note": "200"
+ },
+ {
+  "id": "A27 a key cannot remove an opt-out (browser only)",
+  "pass": true,
+  "note": "403"
+ },
+ {
+  "id": "A28 the list shows numbers hidden without contacts:read",
+  "pass": true,
+  "note": "[{'phone': '91XXXXXX0005', 'created_at': '2026-12-11T12:17:46.736770', 'source': 'Sender A', 'note': 'asked to stop'}]"
+ },
+ {
+  "id": "A29 the owner can remove it",
+  "pass": true,
+  "note": "204"
+ },
+ {
+  "id": "A30 per-key cap: 19+19 fits, a third batch is 429",
+  "pass": true,
+  "note": "201/429"
+ },
+ {
+  "id": "A31 global cap stops everyone at its limit (150 here)",
+  "pass": true,
+  "note": "[(201, None), (201, None), (429, 'all messages'), (429, 'all messages'), (429, 'all messages'), (429, 'all messages')]"
+ },
+ {
+  "id": "A32 the website is also under the global cap",
+  "pass": true,
+  "note": "429"
+ },
+ {
+  "id": "A33 audit records the key's send requests",
+  "pass": true,
+  "note": "32"
+ },
+ {
+  "id": "A34 a key cannot delete a group with a job awaiting approval",
+  "pass": true,
+  "note": "409"
+ },
+ {
+  "id": "A35 the held job is still there after the refused delete",
+  "pass": true,
+  "note": "200"
+ }
+]

@@ -1,0 +1,27 @@
+M-01 M PASS | none
+M-02 M PASS | 0 tiny controls
+M-03 S PASS | 5% under 44px (14/294)
+M-04 M PASS | 0 of 6 rows push status/Details off screen
+M-05 S PASS | 20 buttons, 0 off screen
+M-06 C PASS | 0 text boxes overflow
+A-01 M PASS | 0 nodes
+A-02 M PASS | 0 nodes
+A-03 C PASS | none
+A-04 M PASS | structure issues: none; 10/10 distinct titles
+A-05 S PASS | Skip to content, target true, focused width 122
+A-06 S PASS | 0 pages without
+A-07 S PASS | reduced-motion css: true, animated elements: true
+A-08 S PASS | 12/12
+A-09 M PASS | labelled true, focus in true, trap true, esc closes true, focus back true
+A-10 S PASS | 1 live regions on load
+A-11 S PASS | alert true, field linked true
+S-01 M PASS | raw code shown false, friendly true, announced true
+S-02 S PASS | shown
+S-03 M PASS | badge true, button true, dialog true
+S-04 S PASS | add
+P-01 M PASS | on /profile, request made: true
+P-02 M PASS | confirm dialog true, request true, result announced true
+P-03 S PASS | note on /profile
+D-01 M PASS | tile 284, true 284
+D-02 S PASS | tile 59, true 59
+D-03 S PASS | status 200, sent_24h 284

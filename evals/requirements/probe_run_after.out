@@ -1,0 +1,85 @@
+PASS H-01 health ok & registered false pre-signup | exp=200 ok:true registered:false act=200 {'ok': True, 'service': 'watify', 'version': '0.1.0', 'registered': False, 'app_fingerprint': 'a0fab137'} 
+PASS A-01 unauthenticated GET /api/groups | exp=401 auth_required act=401 {'error': 'auth_required', 'detail': 'missing watify_session cookie'} 
+PASS A-02 register with 11-char password | exp=422 (min 12) act=422 {'detail': [{'type': 'string_too_short', 'loc': ['body', 'password'], 'msg': 'String should have at least 12 characters', 'input': 'elevenchars', 'ctx': {'m 
+PASS A-03 register with exactly 12-char password | exp=201 act=201 
+PASS A-04 admin account created/established, session cookies issued | exp=2xx + 2 cookies act=200 cookies=['watify_session', 'watify_refresh'] 
+PASS A-05 cookies are HttpOnly + SameSite=Lax | exp=HttpOnly; SameSite=lax act=watify_session=<tok>; HttpOnly; Max-Age=900; Path=/; SameSite=lax || watify_refresh=<tok>; HttpOnly; Max-Age=604800; Path=/; SameSite=lax 
+PASS A-06 cookie Secure flag over plain http (expected absent on http, set only on https) | exp=no Secure on http act=False TLS is terminated by nginx in prod; backend infers scheme from request.url.scheme and uvicorn has no --proxy-headers in install.sh
+PASS A-07 second register is refused | exp=409 registration_closed act=409 {'error': 'registration_closed', 'detail': 'this app already has its single user'} 
+PASS A-08 GET /api/auth/login (the browser form-fallback case) | exp=405 act=405 
+PASS A-09 /api/auth/me with valid cookie | exp=200 username act=200 {'username': 'owner', 'created_at': '2026-12-10T12:06:04.073289'} 
+PASS A-10 JWT payload carries no secret-like fields | exp=only sub/exp/typ-style claims act=['sub', 'typ', 'rv', 'iat', 'exp'] 
+PASS A-11 JWT alg=none forgery rejected | exp=401 act=401 
+PASS A-12 JWT signed with wrong key rejected | exp=401 act=401 
+PASS A-13 expired + wrong-key token rejected | exp=401 act=401 
+PASS A-14 garbage cookie rejected | exp=401 act=401 
+PASS A-15 login error identical for bad password vs unknown user | exp=same status+body act=401 {'error': 'invalid_credentials', 'detail': 'wrong username or password'} / 401 {'error': 'invalid_credentials', 'detail': 'wrong username or password'} 
+PASS C-01 state-changing POST without X-Requested-With/Origin | exp=403 csrf_required act=403 {'error': 'csrf_required', 'detail': 'missing X-Requested-With or invalid Origin'} 
+PASS C-02 POST with foreign Origin | exp=403 act=403 
+PASS C-03 POST with allowed Origin | exp=201 act=201 
+PASS C-04 cleanup delete group | exp=204 act=204 
+PASS C-05 login endpoint exempt from CSRF header (by design) | exp=401 not 403 act=401 login-CSRF possible by design; low impact for single-user
+PASS C-06 preflight from foreign origin gets no allow-origin | exp=no ACAO act=None 
+PASS C-07 preflight from allowed origin | exp=ACAO localhost:3000 + credentials act=http://localhost:3000 cred=true 
+FAIL S-OPE unauthenticated GET /openapi.json | exp=401/404 (not public) act=200 non-/api paths bypass AuthMiddleware
+FAIL S-DOC unauthenticated GET /docs | exp=401/404 (not public) act=200 non-/api paths bypass AuthMiddleware
+FAIL S-RED unauthenticated GET /redoc | exp=401/404 (not public) act=200 non-/api paths bypass AuthMiddleware
+FAIL S-HDR security headers on backend response | exp=present (or delegated to nginx) act={'x-content-type-options': None, 'x-frame-options': None, 'strict-transport-security': None, 'content-security-policy': None} install.sh sets these in nginx; direct/dev access has none
+PASS S-404 unknown route returns flat error envelope | exp=404 {error} act=404 {'error': 'Not Found', 'detail': 'Not Found'} 
+PASS S-JSON malformed JSON body handled | exp=422 (no 500) act=422 
+PASS S-BIG 5 MB request body | exp=rejected 413/422 (no 500) act=422 
+PASS G-01 create group | exp=201 act=201 
+PASS G-02 duplicate name | exp=409 group_name_taken act=409 {'error': 'group_name_taken', 'detail': 'group_name_taken'} 
+PASS G-03 case-different duplicate name | exp=409 (case-insensitive) or 201 act=201 records current behaviour (case-sensitive: both exist)
+PASS G-04 whitespace-only name | exp=422 act=422 {'error': 'name_blank', 'detail': 'name_blank'} 
+PASS G-05 81-char name | exp=422 act=422 
+PASS G-06 HTML in group name stored verbatim as data (React escapes on render) | exp=201 stored act=201 <script>alert(1)</script> 
+PASS P-01 phone '+91 98765 43210' | exp=201 919876543210 act=201 919876543210 
+PASS P-02 phone '98765-43210' | exp=201 act=201 
+FAIL P-03 10-digit local number with NO country code | exp=422 (WhatsApp needs CC) act=201 stored=9876543210 ROOT CAUSE of live 400 bad-request
+PASS P-04 phone '12345' | exp=422 act=422 
+PASS P-05 phone 'abc' | exp=422 act=422 
+PASS P-06 phone '+++' | exp=422 act=422 
+PASS P-07 phone '1234567890123456' | exp=422 act=422 
+FAIL P-08 leading-zero national number | exp=422 (E.164 has no leading 0) act=201 stored=09876543210 
+FAIL P-09 non-ASCII digits in phone | exp=422 or stored ASCII-only act=201 stored='９８７６５４３２１０' 
+FAIL P-10 non-ASCII digits in phone | exp=422 or stored ASCII-only act=201 stored='٩٨٧٦٥٤٣٢١٠' 
+FAIL P-11 6-digit number (MIN_DIGITS) | exp=422 (no real E.164 number is 6 digits incl. CC) act=201 
+FAIL G-07 same phone twice in one group (single add) | exp=409/skip (bulk skips dups) act=201 single-add allows duplicates -> the contact is messaged twice per job
+PASS G-08 same phone in a different group | exp=201 allowed act=201 
+PASS G-09 20 contacts accepted, 21st refused | exp=20x201 then 409 group_full max=20 act=20x201 then 409 {'error': 'group_full', 'max': 20} 
+PASS G-10 bulk 21 rows | exp=422 act=422 
+PASS G-11 bulk with one invalid row is all-or-nothing | exp=422 and 0 inserted act=422 contacts_after=0 
+PASS G-12 bulk valid, then same rows again are skipped | exp=201 inserted=2; repeat skipped=2 act=201 ins=2 / 201 ins=0 skip=2 
+PASS G-13 duplicate numbers inside one bulk upload (differently formatted) | exp=1 inserted, 1 skipped act=201 ins=1 
+PASS G-14 delete contact | exp=204 act=204 
+PASS G-15 delete same contact again | exp=404 act=404 
+PASS J-01 empty message | exp=422 act=422 
+PASS J-02 4097-char message | exp=422 act=422 
+PASS J-03 min>max delay | exp=422 act=422 
+PASS J-04 min delay 0 | exp=422 act=422 
+PASS J-05 group_id 0 | exp=422 act=422 
+PASS J-06 bad schedule string | exp=422 act=422 
+PASS J-07 schedule in the past | exp=422 schedule_in_past act=422 {'error': 'schedule_in_past', 'detail': 'schedule_in_past'} 
+PASS J-08 unknown group | exp=404 act=404 {'error': 'group_not_found', 'detail': 'group_not_found'} 
+PASS J-09 empty group | exp=422 group_has_no_contacts act=422 {'error': 'group_has_no_contacts', 'detail': 'group_has_no_contacts'} 
+PASS J-10 naive ISO schedule is interpreted as UTC | exp=scheduled_at == naive as UTC act=201 2026-12-10T12:37:08.046175 UI must send an explicit offset; a user typing local time (IST) without offset would fire 5.5h late
+PASS J-11 cancel scheduled job | exp=204 act=204 
+PASS J-12 cancel same job again | exp=409 job_already_terminal act=409 {'error': 'job_already_terminal', 'detail': 'job_already_terminal'} 
+PASS J-13 cancel unknown job | exp=404 act=404 
+PASS J-14 send while WhatsApp disconnected is reported failed | exp=job failed; attempts error wa_not_ready:disconnected act=failed ['wa_not_ready:disconnected', 'wa_not_ready:disconnected'] 
+PASS J-15 job detail redacts phone numbers | exp=contact_phone_redacted masked act=91XXXXXX0001 
+FAIL J-16 two jobs for the same group are serialized | exp=never both running act=both running simultaneously=True README: 'Only one message is sent at a time per group' - no per-group lock exists in sender.py
+PASS J-17 cancel a running job stops it and keeps status cancelled | exp=cancelled; remaining attempts not sent act=cancelled ['failed', 'pending'] 
+FAIL J-18 attempts left 'pending' forever after mid-flight cancel | exp=no dangling pending act=['failed', 'pending'] cosmetic: dangling pending attempts
+FAIL J-19 deleting a group that has a scheduled job | exp=blocked 409 or job cancelled act=delete=204 job_after=404 None 
+PASS J-20 send endpoint hard cap 5/min | exp=201 x<=5 then 429 act=[201, 201, 201, 201, 429, 429, 429] 
+FAIL W-01 state endpoint without a worker | exp=200 disconnected act=404 None 
+FAIL W-02 test/to invalid phone | exp=422 act=404 {'error': 'Not Found', 'detail': 'Not Found'} 
+FAIL W-03 test/to 10-digit no country code while disconnected | exp=422 (CC missing) or 409 (not ready) act=404 {'error': 'Not Found', 'detail': 'Not Found'} 
+PASS A-16 logout clears cookies | exp=204/200 + delete cookies act=200 2 set-cookie 
+PASS A-17 old access token after logout | exp=401 (revoked) act=401 
+PASS A-18 repeated failed logins throttled/locked | exp=401s then 429 act=[401, 429, 429, 429, 429, 429, 429, 429] 
+PASS A-19 correct password while locked out | exp=429 (lock holds) act=429 lock is per source IP; behind nginx+UDS every visitor shares one IP -> an attacker can lock the owner out
+
+SUMMARY {'PASS': 67, 'FAIL': 16} total 83

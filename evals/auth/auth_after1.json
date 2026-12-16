@@ -1,0 +1,209 @@
+[
+ {
+  "id": "AU-01",
+  "area": "session",
+  "check": "register issues HttpOnly + SameSite=Lax cookies",
+  "expected": "201, 2 cookies, flags",
+  "actual": "201 ['watify_refresh', 'watify_session']",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "AU-02",
+  "area": "session",
+  "check": "no credentials -> 401",
+  "expected": "401",
+  "actual": "401",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "AU-03",
+  "area": "session",
+  "check": "alg=none, wrong-key and garbage tokens rejected",
+  "expected": "401 x3",
+  "actual": "[401, 401, 401]",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "AU-04",
+  "area": "csrf",
+  "check": "cookie writes need X-Requested-With or the allowed Origin",
+  "expected": "403, 403, 201",
+  "actual": "[403, 403, 201]",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "AU-07",
+  "area": "api-key",
+  "check": "valid X-API-Key authenticates a read",
+  "expected": "200",
+  "actual": "200",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "AU-08",
+  "area": "api-key",
+  "check": "valid Bearer key authenticates a read",
+  "expected": "200",
+  "actual": "200",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "AU-09",
+  "area": "api-key",
+  "check": "key-authenticated write needs no browser CSRF header",
+  "expected": "201",
+  "actual": "201",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "AU-10",
+  "area": "api-key",
+  "check": "wrong key -> 401, even when a valid cookie is also sent",
+  "expected": "401 x3",
+  "actual": "[401, 401, 401]",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "AU-11",
+  "area": "api-key",
+  "check": "a key cannot read or change the admin account (/api/auth/*)",
+  "expected": "401 x2",
+  "actual": "[401, 401]",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "AU-12",
+  "area": "api-key",
+  "check": "with no key configured, no key value authenticates",
+  "expected": "401, 401",
+  "actual": "[401, 401]",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "AU-13",
+  "area": "fail-closed",
+  "check": "secret empty: data API refuses, health still answers",
+  "expected": "503, 503, 200",
+  "actual": "[503, 503, 200]",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "AU-05a",
+  "area": "session",
+  "check": "login with the right password",
+  "expected": "200",
+  "actual": "200",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "AU-05",
+  "area": "session",
+  "check": "bad password and unknown user look identical",
+  "expected": "same status+body",
+  "actual": "[(401, {'error': 'invalid_credentials', 'detail': 'wrong username or password'}), (401, {'error': 'invalid_credentials', 'detail': 'wrong username or password'})]",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "AU-16",
+  "area": "session",
+  "check": "refresh issues a working access token",
+  "expected": "200 then 200",
+  "actual": "[200, 200]",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "AU-15",
+  "area": "revocation",
+  "check": "after a password change the old access token stops working",
+  "expected": "old 401, new 200",
+  "actual": "patch=200 old=401 new=200",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "AU-17a",
+  "area": "revocation",
+  "check": "after a password change the old refresh token is rejected",
+  "expected": "401",
+  "actual": "401",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "AU-14",
+  "area": "revocation",
+  "check": "after logout the access token stops working",
+  "expected": "logout 200, then 401",
+  "actual": "logout=200 access=401",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "AU-17",
+  "area": "revocation",
+  "check": "after logout the refresh token is rejected",
+  "expected": "401",
+  "actual": "401",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "AU-21",
+  "area": "api-key",
+  "check": "logout does not kill the API key (it is a separate credential)",
+  "expected": "200 if keys are supported",
+  "actual": "200",
+  "result": "PASS",
+  "note": "regression guard: only meaningful once AU-07 passes"
+ },
+ {
+  "id": "AU-06",
+  "area": "brute-force",
+  "check": "repeated failed logins are throttled",
+  "expected": "401s then 429",
+  "actual": "[401, 401, 429, 429, 429, 429, 429, 429]",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "AU-18",
+  "area": "login-form",
+  "check": "login and register forms never send the password in the URL",
+  "expected": "method=\"post\" on both",
+  "actual": "{'login': True, 'register': True}",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "AU-19",
+  "area": "api-key",
+  "check": "the API key never appears in the log",
+  "expected": "0 occurrences",
+  "actual": "0",
+  "result": "PASS",
+  "note": ""
+ },
+ {
+  "id": "AU-20",
+  "area": "api-key",
+  "check": "key comparison is constant-time",
+  "expected": "secrets.compare_digest",
+  "actual": "True",
+  "result": "PASS",
+  "note": ""
+ }
+]

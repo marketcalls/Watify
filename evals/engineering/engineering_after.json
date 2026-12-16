@@ -1,0 +1,299 @@
+{
+ "results": [
+  {
+   "id": "CX-01",
+   "tier": "M",
+   "desc": "a 401 from the sign-in gate carries the CORS headers, so the website can read it (not a network failure)",
+   "result": "PASS",
+   "actual": "(401, 'http://localhost:3000')"
+  },
+  {
+   "id": "CX-02",
+   "tier": "M",
+   "desc": "the browser's pre-flight check is answered with the origin, credentials and methods",
+   "result": "PASS",
+   "actual": "(200, 'http://localhost:3000')"
+  },
+  {
+   "id": "CX-03",
+   "tier": "M",
+   "desc": "another website's origin is never allowed (no CORS header, no wildcard) even on a 401",
+   "result": "PASS",
+   "actual": "(401, None)"
+  },
+  {
+   "id": "CX-04",
+   "tier": "S",
+   "desc": "a 404 and a 422 for a signed-in user also carry the CORS headers",
+   "result": "PASS",
+   "actual": "(404, 422)"
+  },
+  {
+   "id": "CX-05",
+   "tier": "S",
+   "desc": "the lock-out reply (429) carries the CORS headers and the wait time",
+   "result": "PASS",
+   "actual": "(429, 'http://localhost:3000', '900')"
+  },
+  {
+   "id": "CX-06",
+   "tier": "M",
+   "desc": "error replies still carry a request id and the security headers (layer order not broken)",
+   "result": "PASS",
+   "actual": "('c6ccee1a98d6c01c', 'nosniff')"
+  },
+  {
+   "id": "CX-07",
+   "tier": "M",
+   "desc": "the 401 body is readable JSON with an error code the website can act on",
+   "result": "PASS",
+   "actual": "{'error': 'auth_required', 'detail': 'missing watify_session cookie', 'request_i"
+  },
+  {
+   "id": "UP-01",
+   "tier": "M",
+   "desc": "a database from the old release opens under the current code: same login works, group and contact are still there",
+   "result": "PASS",
+   "actual": "(True, 200, ['Old Bootcamp'], 1)"
+  },
+  {
+   "id": "UP-02",
+   "tier": "S",
+   "desc": "endpoints added since then work on the upgraded data (summary, export, create)",
+   "result": "PASS",
+   "actual": "(200, 200, 201)"
+  },
+  {
+   "id": "UP-03",
+   "tier": "S",
+   "desc": "no errors or tracebacks in the start-up log of the upgraded database",
+   "result": "PASS",
+   "actual": "[]"
+  },
+  {
+   "id": "UP-04",
+   "tier": "C",
+   "desc": "a second start on the upgraded database keeps everything and adds nothing",
+   "result": "PASS",
+   "actual": "['New After Upgrade', 'Old Bootcamp']"
+  },
+  {
+   "id": "UP-05",
+   "tier": "S",
+   "desc": "after the upgrade the database records its layout version (PRAGMA user_version is set)",
+   "result": "PASS",
+   "actual": "user_version=1"
+  },
+  {
+   "id": "UP-06",
+   "tier": "M",
+   "desc": "a database written by a newer release is refused with a clear message, not opened and altered",
+   "result": "PASS",
+   "actual": "refused"
+  },
+  {
+   "id": "EN-01",
+   "tier": "S",
+   "desc": "CI runs the audit suites (agent_api, hardening, security, privacy, ...) not only the five smoke scripts",
+   "result": "FAIL",
+   "actual": "only smoke scripts"
+  },
+  {
+   "id": "EN-02",
+   "tier": "S",
+   "desc": "Python lint or type checks are configured and run in CI (ruff, mypy or pyright)",
+   "result": "PASS",
+   "actual": "configured"
+  },
+  {
+   "id": "EN-03",
+   "tier": "S",
+   "desc": "the frontend linter runs in CI",
+   "result": "PASS",
+   "actual": "yes"
+  },
+  {
+   "id": "EN-04",
+   "tier": "S",
+   "desc": "the database schema carries a version number, so an upgrade knows where it starts",
+   "result": "PASS",
+   "actual": "versioned"
+  },
+  {
+   "id": "EN-05",
+   "tier": "C",
+   "desc": "no backend source file is longer than 800 lines",
+   "result": "PASS",
+   "actual": "[]"
+  },
+  {
+   "id": "EN-06",
+   "tier": "S",
+   "desc": "browser end-to-end tests cover at least five user flows",
+   "result": "PASS",
+   "actual": "7 test(s)"
+  },
+  {
+   "id": "EN-07",
+   "tier": "S",
+   "desc": "the installer is run automatically, not only syntax-checked (a CI job or container run executes install.sh)",
+   "result": "FAIL",
+   "actual": "CI only runs bash -n on it"
+  },
+  {
+   "id": "EN-08",
+   "tier": "M",
+   "desc": "install.sh and update.sh have no shell syntax errors",
+   "result": "PASS",
+   "actual": "bash -n"
+  },
+  {
+   "id": "EN-09",
+   "tier": "M",
+   "desc": "dependencies are locked and CI installs from the lockfiles",
+   "result": "PASS",
+   "actual": "uv.lock + package-lock.json"
+  },
+  {
+   "id": "EN-10",
+   "tier": "S",
+   "desc": "dependency advisories are checked on a schedule or by a bot, not only when someone pushes",
+   "result": "PASS",
+   "actual": "yes"
+  },
+  {
+   "id": "EN-11",
+   "tier": "C",
+   "desc": "backend tests run under a standard runner (pytest)",
+   "result": "PASS",
+   "actual": "3 test file(s)"
+  },
+  {
+   "id": "EN-12",
+   "tier": "S",
+   "desc": "CI fails when the API guide and the routes drift apart",
+   "result": "PASS",
+   "actual": "check_api_docs.py in ci.yml"
+  },
+  {
+   "id": "LS-01",
+   "tier": "M",
+   "desc": "[CX loop] CORS is the last (outermost) middleware, so gate replies (401/403/429) stay readable by the website",
+   "result": "PASS",
+   "actual": "CORSMiddleware is the last add_middleware"
+  },
+  {
+   "id": "LS-02",
+   "tier": "M",
+   "desc": "[fit loop] a database pool timeout is answered 503 database_busy with Retry-After, never a bare 500, and the pool is not the 5+10 default",
+   "result": "PASS",
+   "actual": "handler + pool_size>=10"
+  },
+  {
+   "id": "LS-03",
+   "tier": "M",
+   "desc": "[CX loop] the database refuses a layout newer than the code (an old release cannot start on a newer database)",
+   "result": "PASS",
+   "actual": "refusal present"
+  },
+  {
+   "id": "LS-04",
+   "tier": "M",
+   "desc": "[UX loop] a dead server is told apart from a signed-out user: network failure -> ApiError(0, UNREACHABLE), and the route guard does not send it to /login",
+   "result": "PASS",
+   "actual": "UNREACHABLE + guard deps"
+  },
+  {
+   "id": "LS-05",
+   "tier": "S",
+   "desc": "[auth loop] the website renews an expired sign-in once and retries (refresh on 401), so keys and sends do not fail with 'could not create'",
+   "result": "PASS",
+   "actual": "refresh-on-401 present"
+  },
+  {
+   "id": "LS-06",
+   "tier": "S",
+   "desc": "[UX loop] dropdowns are readable in both themes (color-scheme set; option colours set for light and dark)",
+   "result": "PASS",
+   "actual": "color-scheme + option rules"
+  },
+  {
+   "id": "LS-07",
+   "tier": "S",
+   "desc": "[UX loop] every <button> in the pages has an explicit type (a button inside a form must not submit by accident)",
+   "result": "PASS",
+   "actual": "all buttons typed"
+  },
+  {
+   "id": "LS-08",
+   "tier": "M",
+   "desc": "[delivery/agent loops] sends by an API key need an Idempotency-Key and respect a minimum delay; a group with a live job cannot be deleted",
+   "result": "PASS",
+   "actual": "all three guards present"
+  },
+  {
+   "id": "LS-09",
+   "tier": "M",
+   "desc": "[privacy loop] the installer generates the session encryption key and keeps it on re-runs (a non-technical admin never hand-edits it)",
+   "result": "PASS",
+   "actual": "generated + preserved"
+  },
+  {
+   "id": "LS-14",
+   "tier": "M",
+   "desc": "[compliance loop] a STOP reply reaches the opt-out handler; consent columns carry a database default; alerts run in a thread with a time limit",
+   "result": "PASS",
+   "actual": "hooked + defaults + non-blocking alerts"
+  },
+  {
+   "id": "LS-15",
+   "tier": "M",
+   "desc": "[api loop] errors go through one envelope handler (RequestValidationError and HTTPException) and the OpenAPI document declares them",
+   "result": "PASS",
+   "actual": "envelope + declared errors"
+  },
+  {
+   "id": "LS-16",
+   "tier": "S",
+   "desc": "[send-guard loop] a website send repeated inside the window returns the first job, and the window is a setting",
+   "result": "PASS",
+   "actual": "guard present"
+  },
+  {
+   "id": "LS-17",
+   "tier": "S",
+   "desc": "[pytest] backend tests exist, pytest is a dev dependency and CI runs it; production installs skip dev packages",
+   "result": "PASS",
+   "actual": "tests + CI + --no-dev"
+  },
+  {
+   "id": "LS-10",
+   "tier": "M",
+   "desc": "[every push] no tokens, API keys, JWTs, personal paths or e-mail addresses in the tree",
+   "result": "PASS",
+   "actual": "clean"
+  },
+  {
+   "id": "LS-11",
+   "tier": "S",
+   "desc": "[privacy loop] evals that start a server blank WATIFY_SESSION_ENCRYPTION_KEY (a real key in backend/.env once failed a check that was fine)",
+   "result": "PASS",
+   "actual": "every server-starting eval or its runner blanks it"
+  },
+  {
+   "id": "LS-12",
+   "tier": "C",
+   "desc": "[all loops] every eval area has a runner or a usage line in its header (so it can be re-run in one command)",
+   "result": "PASS",
+   "actual": "all areas re-runnable"
+  },
+  {
+   "id": "LS-13",
+   "tier": "C",
+   "desc": "[all loops] every eval area has a README (what it checks, how to run it, which files hold the results)",
+   "result": "PASS",
+   "actual": "all have one"
+  }
+ ],
+ "weighted": 95.9
+}

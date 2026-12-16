@@ -22,6 +22,7 @@ pnpm-debug.log*
 
 # Env / secrets
 .env
+.rolled_back
 .env.*
 !.env.example
 
@@ -60,3 +61,6 @@ docs/.support/logs/*.bak
 # Reference projects dropped under .support/ for the Ticketing Agent to
 # read but never to be committed into the Watify repo.
 docs/.support/openalgo/
+
+# local backups from scripts/backup.py
+backups/

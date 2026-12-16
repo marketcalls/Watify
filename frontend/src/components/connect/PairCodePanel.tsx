@@ -25,12 +25,12 @@ export default function PairCodePanel({ code }: { code: string | null }) {
             {formatChunks(code)}
           </div>
         ) : (
-          <div className="rounded-md border border-dashed border-zinc-300 dark:border-zinc-700 px-6 py-5 text-sm text-zinc-500">
+          <div className="rounded-md border border-dashed border-zinc-300 dark:border-zinc-700 px-6 py-5 text-sm text-zinc-600 dark:text-zinc-400">
             Waiting for pair code...
           </div>
         )}
       </div>
-      <p className="mt-3 text-xs text-zinc-500 text-center">
+      <p className="mt-3 text-xs text-zinc-600 dark:text-zinc-400 text-center">
         Codes expire after a short time. If the code does not work, disconnect and start pair-code
         mode again.
       </p>

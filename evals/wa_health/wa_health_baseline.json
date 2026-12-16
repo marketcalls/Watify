@@ -1,0 +1,149 @@
+[
+ {
+  "id": "H-01",
+  "tier": "M",
+  "desc": "an unexpected drop is reported as a lost link (flag + since time)",
+  "result": "FAIL",
+  "actual": "200 disconnected link_lost=None"
+ },
+ {
+  "id": "H-02",
+  "tier": "M",
+  "desc": "the state endpoint gives a human sentence for the problem",
+  "result": "FAIL",
+  "actual": "None"
+ },
+ {
+  "id": "H-03",
+  "tier": "M",
+  "desc": "a manual disconnect is not reported as a lost link",
+  "result": "FAIL",
+  "actual": "disconnected link_lost=None"
+ },
+ {
+  "id": "H-04",
+  "tier": "M",
+  "desc": "after an unexpected drop Watify reconnects by itself",
+  "result": "FAIL",
+  "actual": "state=disconnected reconnects=0"
+ },
+ {
+  "id": "H-05",
+  "tier": "S",
+  "desc": "once recovered the lost-link flag clears",
+  "result": "FAIL",
+  "actual": "link_lost=None problem=None"
+ },
+ {
+  "id": "H-06",
+  "tier": "M",
+  "desc": "a silent drop (no callback) is noticed by a periodic check",
+  "result": "FAIL",
+  "actual": "state=ready json=None"
+ },
+ {
+  "id": "H-07",
+  "tier": "M",
+  "desc": "when WhatsApp wants a new QR the problem says 're-link needed'",
+  "result": "FAIL",
+  "actual": "problem_code=None state=disconnected"
+ },
+ {
+  "id": "H-08",
+  "tier": "S",
+  "desc": "it does not keep reconnecting forever",
+  "result": "PASS",
+  "actual": "0 connect attempts"
+ },
+ {
+  "id": "H-09",
+  "tier": "M",
+  "desc": "with the link gone for good, a send fails at once (not 30 s per run)",
+  "result": "FAIL",
+  "actual": "7.2s failed"
+ },
+ {
+  "id": "H-10",
+  "tier": "M",
+  "desc": "the recipients' error says WhatsApp needs re-linking, not just 'not ready'",
+  "result": "FAIL",
+  "actual": "['wa_not_ready:disconnected']"
+ },
+ {
+  "id": "H-11",
+  "tier": "S",
+  "desc": "a short drop mid-job is recovered and the remaining people are still sent",
+  "result": "FAIL",
+  "actual": "failed [('sent', None), ('failed', 'wa_not_ready:disconnected'), ('failed', 'wa_not_ready:disconnected')]"
+ },
+ {
+  "id": "H-12",
+  "tier": "S",
+  "desc": "/api/health reports the WhatsApp state for monitoring",
+  "result": "FAIL",
+  "actual": "['ok', 'service', 'version', 'registered', 'app_fingerprint']"
+ },
+ {
+  "id": "H-13",
+  "tier": "S",
+  "desc": "the problem is visible in the state answer when a QR is needed",
+  "result": "FAIL",
+  "actual": "None"
+ },
+ {
+  "id": "H-15",
+  "tier": "M",
+  "desc": "after the owner re-links, the problem clears and the state is ready",
+  "result": "FAIL",
+  "actual": "ready None"
+ },
+ {
+  "id": "H-16",
+  "tier": "S",
+  "desc": "pressing Disconnect during an outage stops the retries and clears the problem",
+  "result": "FAIL",
+  "actual": "extra connects=0 link_lost=None"
+ },
+ {
+  "id": "H-17",
+  "tier": "S",
+  "desc": "after the last retry it stops and still says the link is lost",
+  "result": "FAIL",
+  "actual": "None attempts=1"
+ },
+ {
+  "id": "H-18",
+  "tier": "S",
+  "desc": "pressing Connect afterwards reconnects and clears the problem",
+  "result": "FAIL",
+  "actual": "ready"
+ },
+ {
+  "id": "W-01",
+  "tier": "M",
+  "desc": "GET /api/wa/state answers 200 with a state",
+  "result": "PASS",
+  "actual": "200"
+ },
+ {
+  "id": "W-02",
+  "tier": "S",
+  "desc": "test/to with an invalid phone is 422",
+  "result": "PASS",
+  "actual": "422 {\"error\":\"phone may contain only digits, spaces, dashes, brackets and one leadin"
+ },
+ {
+  "id": "W-03",
+  "tier": "S",
+  "desc": "test/to with a 10-digit number and no country code is 422, even while disconnected",
+  "result": "FAIL",
+  "actual": "409 {\"error\":\"not_ready\",\"state\":\"disconnected\"}"
+ },
+ {
+  "id": "H-14",
+  "tier": "C",
+  "desc": "the log has a clear line when the link is lost and when it is restored",
+  "result": "FAIL",
+  "actual": "lost=False restored=False"
+ }
+]

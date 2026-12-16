@@ -5,13 +5,30 @@ requires-python = ">=3.14"
 dependencies = [
     "apscheduler>=3.11.2",
     "argon2-cffi>=25.1.0",
-    "cryptography>=48.0.0",
-    "fastapi>=0.136.1",
-    "pydantic-settings>=2.14.1",
-    "pyjwt>=2.12.1",
+    "cryptography>=50.0.0",
+    "fastapi>=0.168.0",
+    "pydantic-settings>=2.14.2",
+    "pyjwt>=2.15.0",
     "slowapi>=0.1.9",
     "sqlmodel>=0.0.38",
     "tzlocal>=5.3.1",
     "uvicorn[standard]>=0.47.0",
     "wars>=0.1.4",
 ]
+
+[tool.ruff]
+line-length = 140
+
+[tool.ruff.lint]
+# Correctness only: syntax errors, unused or undefined names, likely bugs. No style rules.
+select = ["E9", "F", "B"]
+# B008 FastAPI's Depends() in defaults; B904 HTTPException raised inside except; B007 unused loop variable;
+# B023 closures in sender.py are called inside the same loop pass, never later.
+ignore = ["B008", "B904", "B007", "B023"]
+
+[dependency-groups]
+dev = [
+    "httpx2>=2.18.1",
+    "pytest>=9.2.0",
+]
+

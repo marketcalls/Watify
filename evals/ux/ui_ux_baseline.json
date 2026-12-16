@@ -1,0 +1,266 @@
+[
+ {
+  "id": "UX-S1",
+  "page": "Send",
+  "tier": "M",
+  "check": "The Send page says exactly who receives the message (group and count)",
+  "result": "PASS",
+  "evidence": "Shows: Will dispatch to 3 contacts in \"Bootcamp Jan\""
+ },
+ {
+  "id": "UX-S2",
+  "page": "Send",
+  "tier": "M",
+  "check": "A real double click on Send creates one job",
+  "result": "PASS",
+  "evidence": "1 job (#7) from a real mouse double click"
+ },
+ {
+  "id": "UX-S3",
+  "page": "Send",
+  "tier": "S",
+  "check": "Two submits in the same instant create one job (what a script or bot retry does)",
+  "result": "FAIL",
+  "evidence": "2 jobs (#5, #6) from two instant clicks; everyone would be messaged twice"
+ },
+ {
+  "id": "UX-S4",
+  "page": "Send",
+  "tier": "M",
+  "check": "A confirmation step before an irreversible send (shows who, what, when)",
+  "result": "FAIL",
+  "evidence": "Send Now sends immediately; no confirmation"
+ },
+ {
+  "id": "UX-S5",
+  "page": "Send",
+  "tier": "M",
+  "check": "Scheduling shows which time zone the chosen time is in",
+  "result": "FAIL",
+  "evidence": "A bare date-time box; no zone or 'IST' shown anywhere on the page"
+ },
+ {
+  "id": "UX-S6",
+  "page": "Send",
+  "tier": "S",
+  "check": "Every Send control has a programmatic label",
+  "result": "FAIL",
+  "evidence": "Group select and message box are not tied to their captions; the date-time box has no label"
+ },
+ {
+  "id": "UX-S7",
+  "page": "Send",
+  "tier": "S",
+  "check": "The Send page warns when WhatsApp is not linked or ready",
+  "result": "FAIL",
+  "evidence": "Form was fully usable while WhatsApp showed 'Pairing...'; the job only fails later"
+ },
+ {
+  "id": "UX-S8",
+  "page": "Send",
+  "tier": "C",
+  "check": "Message length counter against the limit",
+  "result": "PASS",
+  "evidence": "0 / 4096 counter"
+ },
+ {
+  "id": "UX-H1",
+  "page": "History",
+  "tier": "M",
+  "check": "A scheduled time is shown correctly for the viewer's zone",
+  "result": "PASS",
+  "evidence": "10:00 AM for a 10:00 IST job (verified in the earlier pass)"
+ },
+ {
+  "id": "UX-H2",
+  "page": "History",
+  "tier": "M",
+  "check": "Failed recipients can be seen with the reason",
+  "result": "PASS",
+  "evidence": "Details list each recipient, status and error"
+ },
+ {
+  "id": "UX-H3",
+  "page": "History",
+  "tier": "S",
+  "check": "Failure reasons are written for people",
+  "result": "FAIL",
+  "evidence": "Shows 'send_timeout: no answer from WhatsApp in 30s...' and 'wa_not_ready:...' as raw codes"
+ },
+ {
+  "id": "UX-H4",
+  "page": "History",
+  "tier": "S",
+  "check": "A scheduled job shows how many people it will go to",
+  "result": "FAIL",
+  "evidence": "0 / 0 until it runs"
+ },
+ {
+  "id": "UX-H5",
+  "page": "History",
+  "tier": "S",
+  "check": "There is a way to retry or resend only the failed recipients",
+  "result": "FAIL",
+  "evidence": "No such action"
+ },
+ {
+  "id": "UX-H6",
+  "page": "History",
+  "tier": "S",
+  "check": "The list refreshes by itself while jobs run",
+  "result": "PASS",
+  "evidence": "Polls every 3 s"
+ },
+ {
+  "id": "UX-H7",
+  "page": "History",
+  "tier": "S",
+  "check": "A missed or interrupted job is explained",
+  "result": "PASS",
+  "evidence": "Amber 'missed' badge with hover explanation"
+ },
+ {
+  "id": "UX-H8",
+  "page": "History",
+  "tier": "S",
+  "check": "Cancelling a job is deliberate (confirmation or undo)",
+  "result": "FAIL",
+  "evidence": "One click on 'cancel' cancels (read from the code; not clicked)"
+ },
+ {
+  "id": "UX-G1",
+  "page": "Groups",
+  "tier": "M",
+  "check": "A number without a country code is refused with a clear message",
+  "result": "PASS",
+  "evidence": "Verified in the earlier pass"
+ },
+ {
+  "id": "UX-G2",
+  "page": "Groups",
+  "tier": "S",
+  "check": "A duplicate number is explained",
+  "result": "PASS",
+  "evidence": "'That number is already in this group.'"
+ },
+ {
+  "id": "UX-G3",
+  "page": "Groups",
+  "tier": "M",
+  "check": "Deleting a group (and its contacts) needs a confirmation",
+  "result": "FAIL",
+  "evidence": "One click on 'Delete group' deletes it (read from the code; not clicked)"
+ },
+ {
+  "id": "UX-G4",
+  "page": "Groups",
+  "tier": "S",
+  "check": "Removing a contact is recoverable or confirmed",
+  "result": "FAIL",
+  "evidence": "One click on 'remove', no undo (read from the code)"
+ },
+ {
+  "id": "UX-G5",
+  "page": "Groups",
+  "tier": "S",
+  "check": "The Create-group button stays inside its panel",
+  "result": "FAIL",
+  "evidence": "Extends 38 px past the right edge of the sidebar (seen in a screenshot)"
+ },
+ {
+  "id": "UX-G6",
+  "page": "Groups",
+  "tier": "S",
+  "check": "Group-page inputs have programmatic labels",
+  "result": "FAIL",
+  "evidence": "2 of 3 inputs unlabeled"
+ },
+ {
+  "id": "UX-C1",
+  "page": "Connect",
+  "tier": "S",
+  "check": "The Connect page explains what to do and updates itself",
+  "result": "PASS",
+  "evidence": "Numbered steps, auto-refreshing QR, pair-code alternative"
+ },
+ {
+  "id": "UX-X1",
+  "page": "All pages",
+  "tier": "S",
+  "check": "Each page has its own title",
+  "result": "FAIL",
+  "evidence": "All six pages are titled just 'Watify'"
+ },
+ {
+  "id": "UX-X2",
+  "page": "All pages",
+  "tier": "S",
+  "check": "Language, one h1 and a main landmark on each page",
+  "result": "PASS",
+  "evidence": "All pages"
+ },
+ {
+  "id": "UX-X3",
+  "page": "All pages",
+  "tier": "S",
+  "check": "The current page is marked in the navigation",
+  "result": "FAIL",
+  "evidence": "No aria-current and no visible highlight"
+ },
+ {
+  "id": "UX-X4",
+  "page": "All pages",
+  "tier": "M",
+  "check": "Usable at phone width (no sideways scrolling)",
+  "result": "FAIL",
+  "evidence": "All 6 pages scroll sideways: 653 px of content in a 375-390 px frame; the nav bar never collapses"
+ },
+ {
+  "id": "UX-X5",
+  "page": "All pages",
+  "tier": "C",
+  "check": "Touch targets are not tiny",
+  "result": "FAIL",
+  "evidence": "7-15 controls under 32 px high per page at phone width"
+ },
+ {
+  "id": "UX-X6",
+  "page": "All pages",
+  "tier": "S",
+  "check": "Text contrast is readable in both themes",
+  "result": "PARTIAL",
+  "evidence": "Dark: 0 failures in about 58 text elements. Light: buttons checked by eye only; my checker cannot read the newer colour syntax"
+ },
+ {
+  "id": "UX-X7",
+  "page": "All pages",
+  "tier": "S",
+  "check": "Every control shows a visible keyboard focus ring",
+  "result": "PASS",
+  "evidence": "0 of 21 controls without a ring (focus emulated, not a real Tab walk)"
+ },
+ {
+  "id": "UX-X8",
+  "page": "All pages",
+  "tier": "C",
+  "check": "A skip-to-content link",
+  "result": "FAIL",
+  "evidence": "None"
+ },
+ {
+  "id": "UX-X9",
+  "page": "All pages",
+  "tier": "S",
+  "check": "The light/dark toggle works and is labelled",
+  "result": "PASS",
+  "evidence": "Toggles; label 'Theme: Dark. Click to switch to Light.'"
+ },
+ {
+  "id": "UX-X10",
+  "page": "Dashboard",
+  "tier": "C",
+  "check": "Wording matches the real use (event promotions)",
+  "result": "FAIL",
+  "evidence": "Says 'WhatsApp notifications for your friend watchlists' and 'friend groups ... watchlists'"
+ }
+]

@@ -26,6 +26,7 @@ from slowapi.util import get_remote_address
 from sqlmodel import Session
 
 from app import auth_lockout, auth_repo
+from app.timeutil import UtcDatetime
 from app.db import get_session
 from app.jwt_tokens import (
     AuthConfigError,
@@ -35,6 +36,7 @@ from app.jwt_tokens import (
     decode_unverified_sub,
     encode_access,
     encode_refresh,
+    is_bound_to,
 )
 from app.limiter import limiter
 from app.models import User
@@ -58,7 +60,7 @@ class LoginRequest(BaseModel):
 
 class MeResponse(BaseModel):
     username: str
-    created_at: datetime
+    created_at: UtcDatetime
 
 
 class AuthAck(BaseModel):
@@ -95,7 +97,7 @@ def _require_configured() -> None:
 def _set_cookies(response: Response, request: Request, user: User) -> None:
     """Issue fresh access + refresh cookies for the user."""
     secure = request.url.scheme == "https"
-    access = encode_access(user.id)
+    access = encode_access(user.id, user.refresh_secret)
     refresh = encode_refresh(user.id, user.refresh_secret)
     response.set_cookie(
         "watify_session",
@@ -147,6 +149,8 @@ def _current_user_or_401(
         raise HTTPException(status_code=401, detail="auth_required")
     user = auth_repo.get_singleton(db)
     if user is None or str(user.id) != str(payload.get("sub")):
+        raise HTTPException(status_code=401, detail="auth_required")
+    if not is_bound_to(payload, user.refresh_secret):
         raise HTTPException(status_code=401, detail="auth_required")
     return user
 

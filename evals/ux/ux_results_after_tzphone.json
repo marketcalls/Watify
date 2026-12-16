@@ -1,0 +1,74 @@
+[
+ {
+  "id": "UX-01",
+  "dim": "ux",
+  "check": "History page shows the time a job is scheduled for, correctly, for an IST user",
+  "expected": "10:00 AM for a job set to 10:00 IST (04:30 UTC)",
+  "actual": "scheduled 12/12/2026, 10:00:00 AM for a job set to 10:00+05:30 (browser zone Asia/Calcutta)",
+  "result": "PASS",
+  "note": "verified in a real browser after the time zone fix"
+ },
+ {
+  "id": "UX-02",
+  "dim": "ux",
+  "check": "Adding a 10-digit number without country code in the Groups page warns or normalises it",
+  "expected": "warning or +91 added",
+  "actual": "refused with: phone has no country code (10 digits); write it as +<country code><number>, for example +91 98765 43210. Nothing added. A duplicate in another format says 'That number is already in this group.'",
+  "result": "PASS",
+  "note": "verified in a real browser after the phone fix"
+ },
+ {
+  "id": "UX-03",
+  "dim": "ux",
+  "check": "every form control on the Send page has a programmatic label",
+  "expected": "4 of 4",
+  "actual": "2 of 4 (group select and message box have visible captions that are not tied to them)",
+  "result": "FAIL",
+  "note": ""
+ },
+ {
+  "id": "UX-04",
+  "dim": "ux",
+  "check": "login, groups, send and history pages load and work on desktop in a real browser",
+  "expected": "all work",
+  "actual": "all four loaded and worked (login, add contact, send form, history table)",
+  "result": "PASS",
+  "note": "test account on a throwaway instance"
+ },
+ {
+  "id": "UX-05",
+  "dim": "ux",
+  "check": "page language, one h1 and a main landmark are present",
+  "expected": "lang, h1, main",
+  "actual": "lang=en, 1 h1, main present; every page title is just 'Watify'",
+  "result": "PASS",
+  "note": "page titles are generic (minor)"
+ },
+ {
+  "id": "UX-06",
+  "dim": "ux",
+  "check": "a scheduled job shows how many people it will go to",
+  "expected": "0 / 2",
+  "actual": "0 / 0 (counts come from attempts, which do not exist until the job runs)",
+  "result": "FAIL",
+  "note": ""
+ },
+ {
+  "id": "UX-07",
+  "dim": "ux",
+  "check": "the Create-group button stays inside its panel",
+  "expected": "inside",
+  "actual": "extends past the right edge of the Groups sidebar",
+  "result": "FAIL",
+  "note": "cosmetic"
+ },
+ {
+  "id": "UX-08",
+  "dim": "ux",
+  "check": "layout works at phone width (390 px)",
+  "expected": "usable",
+  "actual": "NOT MEASURED: the window resize did not change the page viewport",
+  "result": "UNVERIFIED",
+  "note": ""
+ }
+]

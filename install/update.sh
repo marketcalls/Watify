@@ -5,7 +5,9 @@
 # Pulls the latest origin/main, refreshes backend + frontend
 # dependencies, rebuilds the frontend, and restarts both services.
 # Preserves /var/www/watify/backend/.env (gitignored) -- secrets and
-# the WhatsApp session blob in app.db are untouched.
+# the WhatsApp session blob in app.db are untouched. If that file is
+# missing, a new one is made (new secrets, server paths, the site address
+# from nginx); see the "backend .env" step below.
 
 set -euo pipefail
 
@@ -21,17 +23,47 @@ die()  { echo "${C_RED}    [error]${C_RESET} $*" >&2; exit 1; }
 
 APP_ROOT=/var/www/watify
 UV_PYTHON_DIR=/opt/uv-python
+LOG_DIR=/var/log/watify
+SVC_USER=www-data
+SVC_GROUP=www-data
 
 [ "$(id -u)" -eq 0 ] || die "must be run as root (try: sudo $0)"
 [ -d "$APP_ROOT/.git" ] || die "no Watify install at $APP_ROOT -- run install.sh first"
-[ -f "$APP_ROOT/backend/.env" ] || die "missing $APP_ROOT/backend/.env -- re-run install.sh"
+# After install/rollback.sh the code is pinned to an older release on purpose. This script moves to the
+# newest main, so it must not do that by accident.
+if [ -f "$APP_ROOT/.rolled_back" ] && [ "${FORCE_UPDATE:-0}" != "1" ]; then
+    die "this install was rolled back to $(head -n1 "$APP_ROOT/.rolled_back"). To move to the latest release anyway: sudo FORCE_UPDATE=1 $0"
+fi
+
+# backend/.env holds the secrets. If it is gone it is made again further down, once the dependencies are in.
+NEED_ENV=0
+if [ ! -f "$APP_ROOT/backend/.env" ]; then
+    NEED_ENV=1
+    echo "${C_RED}    [warn]${C_RESET} $APP_ROOT/backend/.env is missing -- a new one will be made (new secrets)."
+fi
 
 START=$(date +%s)
+RUN_DIR=/run/watify
+BACKUP_DIR=/var/lib/watify-backups
+PREV=$(git -C "$APP_ROOT" rev-parse HEAD)
+PREV_NAME=$(git -C "$APP_ROOT" describe --tags --always 2>/dev/null || git -C "$APP_ROOT" rev-parse --short HEAD)
+
+step "backup before updating"
+# A bad release must never cost data: take a consistent snapshot first.
+if [ -d "$BACKUP_DIR" ] && command -v uv >/dev/null 2>&1; then
+    (cd "$APP_ROOT/backend" && uv run python scripts/backup.py backup --dest "$BACKUP_DIR" --keep 14) \
+        || die "backup failed -- not updating (fix the backup, or set SKIP_BACKUP=1 to override)"
+    ok "backup written to $BACKUP_DIR"
+else
+    [ "${SKIP_BACKUP:-0}" = "1" ] || die "no backup folder or uv found -- not updating (SKIP_BACKUP=1 to override)"
+fi
 
 step "git pull"
-git -C "$APP_ROOT" fetch --quiet origin
+echo "    previous version: $PREV_NAME ($(git -C "$APP_ROOT" rev-parse --short "$PREV"))  (go back: sudo $APP_ROOT/install/rollback.sh <release>, or git -C $APP_ROOT reset --hard $PREV, then restart)"
+git -C "$APP_ROOT" fetch --quiet --tags origin
 git -C "$APP_ROOT" reset --hard origin/main --quiet
-ok "at $(git -C "$APP_ROOT" rev-parse --short HEAD)"
+ok "at $(git -C "$APP_ROOT" describe --tags --always)"
+rm -f "$APP_ROOT/.rolled_back"
 
 step "backend deps"
 cd "$APP_ROOT/backend"
@@ -57,8 +89,38 @@ PY_REQ=$(awk -F'"' '/^requires-python/ {gsub(/[<>=! ]/, "", $2); print $2; exit}
 [ -z "$PY_REQ" ] && PY_REQ=3.14
 UV_PYTHON_INSTALL_DIR="$UV_PYTHON_DIR" /usr/local/bin/uv python install "$PY_REQ" >/dev/null
 chmod -R a+rX "$UV_PYTHON_DIR"
-UV_PYTHON_INSTALL_DIR="$UV_PYTHON_DIR" UV_CACHE_DIR="$APP_ROOT/.cache/uv" uv sync --quiet
+UV_PYTHON_INSTALL_DIR="$UV_PYTHON_DIR" UV_CACHE_DIR="$APP_ROOT/.cache/uv" uv sync --quiet --no-dev
 ok "uv sync complete"
+
+if [ "$NEED_ENV" = "1" ]; then
+    step "backend .env (missing, making a new one)"
+    # Same generator the app uses on its first start: a copy of .env.example with a fresh app secret and a
+    # fresh WhatsApp-session encryption key. It never overwrites an existing file.
+    env -u WATIFY_APP_SECRET -u WATIFY_SESSION_ENCRYPTION_KEY -u WATIFY_AUTO_ENV \
+        UV_PYTHON_INSTALL_DIR="$UV_PYTHON_DIR" UV_CACHE_DIR="$APP_ROOT/.cache/uv" uv run python -m app.bootstrap_env
+    ENV_FILE="$APP_ROOT/backend/.env"
+    [ -f "$ENV_FILE" ] || die "could not create $ENV_FILE -- re-run install.sh"
+    # A server needs its own paths, not the developer defaults from .env.example.
+    set_env() { # name value
+        if grep -q "^$1=" "$ENV_FILE"; then sed -i "s|^$1=.*|$1=$2|" "$ENV_FILE"; else echo "$1=$2" >> "$ENV_FILE"; fi
+    }
+    set_env WATIFY_APP_DB "$APP_ROOT/backend/app.db"
+    set_env WATIFY_WHATSAPP_DB "$APP_ROOT/backend/whatsapp.db"
+    mkdir -p "$LOG_DIR"; chown "$SVC_USER:$SVC_GROUP" "$LOG_DIR"
+    set_env WATIFY_LOG_FILE "$LOG_DIR/backend.log"
+    # The site address, from the nginx config install.sh wrote (the first server_name that is not a placeholder).
+    SITE=$(awk '/server_name/ {for (i=2;i<=NF;i++) {gsub(/;/,"",$i); if ($i!="_" && $i!="") {print $i; exit}}}' /etc/nginx/sites-available/watify 2>/dev/null | head -n1 || true)
+    if [ -n "${SITE:-}" ]; then
+        set_env WATIFY_CORS_ORIGIN "https://$SITE"
+    else
+        echo "${C_RED}    [warn]${C_RESET} could not read the site name from nginx; set WATIFY_CORS_ORIGIN in $ENV_FILE if the site and API are on different addresses."
+    fi
+    chown "$SVC_USER:$SVC_GROUP" "$ENV_FILE"; chmod 600 "$ENV_FILE"
+    ok "backend/.env made (mode 600)"
+    echo "    Keep a copy of $ENV_FILE somewhere safe; backups do not include it."
+    echo "    The saved WhatsApp login in app.db was encrypted with the OLD session key, so it cannot be read now:"
+    echo "    open the Connect page and scan the QR code again. Restore your old .env instead if you still have it."
+fi
 
 step "frontend build"
 cd "$APP_ROOT/frontend"
@@ -77,6 +139,21 @@ for u in watify watify-frontend; do
     fi
 done
 
+step "check the app answers"
+READY=0
+for i in $(seq 1 30); do
+    if curl -fsS --unix-socket "$RUN_DIR/watify.sock" http://localhost/api/ready >/dev/null 2>&1; then READY=1; break; fi
+    sleep 1
+done
+if [ "$READY" -ne 1 ]; then
+    echo "${C_RED}    [error]${C_RESET} the new version did not become ready in 30 s" >&2
+    echo "    roll back:  git -C $APP_ROOT reset --hard $PREV && cd $APP_ROOT/backend && uv sync --no-dev && systemctl restart watify watify-frontend" >&2
+    echo "    data:       the pre-update backup is in $BACKUP_DIR (backend/scripts/backup.py restore)" >&2
+    die "update failed its readiness check -- journalctl -u watify -n 50"
+fi
+ok "ready"
+
 END=$(date +%s)
 echo
-echo "${C_BOLD}${C_GREEN}Watify updated in $((END - START))s${C_RESET}"
+echo "${C_BOLD}${C_GREEN}Watify updated to $(git -C "$APP_ROOT" describe --tags --always) in $((END - START))s${C_RESET}"
+echo "Was $PREV_NAME. To go back:  sudo $APP_ROOT/install/rollback.sh $PREV_NAME"

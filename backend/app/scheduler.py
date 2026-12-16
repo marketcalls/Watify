@@ -11,7 +11,7 @@ from typing import Optional
 from apscheduler.jobstores.sqlalchemy import SQLAlchemyJobStore
 from apscheduler.schedulers.background import BackgroundScheduler
 
-from app.db import DATABASE_URL
+from app.db import engine
 
 log = logging.getLogger(__name__)
 
@@ -24,7 +24,7 @@ def get_scheduler() -> BackgroundScheduler:
         _scheduler = BackgroundScheduler(
             jobstores={
                 "default": SQLAlchemyJobStore(
-                    url=DATABASE_URL, tablename="apscheduler_jobs"
+                    engine=engine, tablename="apscheduler_jobs"
                 )
             },
             timezone="UTC",
@@ -32,11 +32,20 @@ def get_scheduler() -> BackgroundScheduler:
     return _scheduler
 
 
-def start() -> None:
+def start(paused: bool = False) -> None:
+    """Start the scheduler. paused=True loads the job store but fires nothing
+    until resume(), so startup recovery can run first."""
     s = get_scheduler()
     if not s.running:
-        s.start()
-        log.info("scheduler started")
+        s.start(paused=paused)
+        log.info("scheduler started%s", " (paused)" if paused else "")
+
+
+def resume() -> None:
+    s = get_scheduler()
+    if s.running and s.state == 2:  # STATE_PAUSED
+        s.resume()
+        log.info("scheduler resumed")
 
 
 def shutdown() -> None:

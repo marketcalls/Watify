@@ -1,0 +1,198 @@
+[
+ {
+  "id": "CP-01",
+  "tier": "M",
+  "desc": "a STOP reply from a contact puts that number on the do-not-message list",
+  "result": "FAIL",
+  "actual": "{}"
+ },
+ {
+  "id": "CP-02",
+  "tier": "M",
+  "desc": "the list records that it came from the reply (so the owner can tell it from one they added)",
+  "result": "FAIL",
+  "actual": "None"
+ },
+ {
+  "id": "CP-03",
+  "tier": "M",
+  "desc": "the next send skips that person and still messages the others",
+  "result": "FAIL",
+  "actual": "sent to ['919876500001', '919876500002', '919876500003']"
+ },
+ {
+  "id": "CP-04",
+  "tier": "M",
+  "desc": "the usual ways of saying it work (any capitals, punctuation, 'unsubscribe', 'opt out', 'stop all', 'please stop')",
+  "result": "FAIL",
+  "actual": "missed ['stop', ' Stop. ', 'UNSUBSCRIBE', 'Unsubscribe me', 'opt out', 'STOP ALL', 'stop!!', 'Stop\\n', 'please stop', 'unsubscribe.']"
+ },
+ {
+  "id": "CP-05",
+  "tier": "M",
+  "desc": "an ordinary message that merely contains the word does not unsubscribe anyone",
+  "result": "PASS",
+  "actual": "{}"
+ },
+ {
+  "id": "CP-06",
+  "tier": "S",
+  "desc": "STOP in a group chat, an echo of the owner's own message, an image, or an unreadable sender is ignored",
+  "result": "PASS",
+  "actual": "{}"
+ },
+ {
+  "id": "CP-07",
+  "tier": "S",
+  "desc": "a stranger we never messaged cannot fill the list (only known numbers are recorded)",
+  "result": "PASS",
+  "actual": "{}"
+ },
+ {
+  "id": "CP-08",
+  "tier": "S",
+  "desc": "the person gets one short confirmation that says how to come back, and a repeated STOP does not send another",
+  "result": "FAIL",
+  "actual": "[]"
+ },
+ {
+  "id": "CP-09",
+  "tier": "S",
+  "desc": "START brings back a number that unsubscribed by reply, but never one the owner added",
+  "result": "PASS",
+  "actual": "{'919876500002': ('owner', 'asked by phone')}"
+ },
+ {
+  "id": "CP-10",
+  "tier": "M",
+  "desc": "an odd or broken incoming message never takes the connection down",
+  "result": "PASS",
+  "actual": "ready -> ready"
+ },
+ {
+  "id": "CN-01",
+  "tier": "M",
+  "desc": "a contact can be saved with where and when they agreed, and it reads back",
+  "result": "FAIL",
+  "actual": "201 {'id': 14, 'group_id': 12, 'name': 'Asha', 'phone_e164': '919811100001', 'created_at': '2026-12-15T04:39:42.183232Z'}"
+ },
+ {
+  "id": "CN-02",
+  "tier": "S",
+  "desc": "a contact with no consent record is still accepted but shows as 'not recorded'",
+  "result": "PASS",
+  "actual": "201 {'id': 15, 'group_id': 12, 'name': 'Ben', 'phone_e164': '919811100002', 'created_at': '2026-12-15T04"
+ },
+ {
+  "id": "CN-03",
+  "tier": "S",
+  "desc": "the group list says how many contacts have no consent record",
+  "result": "FAIL",
+  "actual": "[{'id': 12, 'name': 'consent-grp', 'created_at': '2026-12-15T04:39:42.149935Z', 'contact_count': 2}]"
+ },
+ {
+  "id": "CN-04",
+  "tier": "C",
+  "desc": "an over-long or unknown consent source is refused with a clear message (422)",
+  "result": "FAIL",
+  "actual": "201"
+ },
+ {
+  "id": "CN-05",
+  "tier": "S",
+  "desc": "the data export includes each contact's consent record",
+  "result": "FAIL",
+  "actual": "200"
+ },
+ {
+  "id": "CN-07",
+  "tier": "S",
+  "desc": "a contact written by a script or an older release (no consent columns) is accepted and reads as 'not recorded'",
+  "result": "FAIL",
+  "actual": "OperationalError: no such column: consent_source"
+ },
+ {
+  "id": "CN-06",
+  "tier": "C",
+  "desc": "an owner who switches on 'require consent' has contacts without a record skipped, with the reason shown",
+  "result": "FAIL",
+  "actual": "setting not available: ValueError"
+ },
+ {
+  "id": "AL-01",
+  "tier": "M",
+  "desc": "when the link drops, the configured address is told (a JSON message with a text line)",
+  "result": "FAIL",
+  "actual": "[]"
+ },
+ {
+  "id": "AL-02",
+  "tier": "S",
+  "desc": "the message says what happened in plain words and names the app, with no phone numbers",
+  "result": "FAIL",
+  "actual": "None"
+ },
+ {
+  "id": "AL-03",
+  "tier": "S",
+  "desc": "while it stays down it is told once, not at every check",
+  "result": "FAIL",
+  "actual": "0 link-lost alerts"
+ },
+ {
+  "id": "AL-04",
+  "tier": "S",
+  "desc": "when the link is back, a second short message says so",
+  "result": "FAIL",
+  "actual": "[]"
+ },
+ {
+  "id": "AL-05",
+  "tier": "M",
+  "desc": "an address that never answers cannot freeze the app or stop it reconnecting",
+  "result": "PASS",
+  "actual": "1.1s state=ready"
+ },
+ {
+  "id": "AL-06",
+  "tier": "S",
+  "desc": "an address that answers with an error is tolerated (logged, no crash, link still recovers)",
+  "result": "PASS",
+  "actual": "ready"
+ },
+ {
+  "id": "AL-07",
+  "tier": "S",
+  "desc": "with no address configured nothing is sent anywhere",
+  "result": "FAIL",
+  "actual": "0 sent; setting present=False"
+ },
+ {
+  "id": "AL-09",
+  "tier": "S",
+  "desc": "when a bot's send is held for approval, the owner is told outside the app (which key, which group, how many people)",
+  "result": "FAIL",
+  "actual": "{'id': 2, 'group_id': 13, 'group_name': 'cg1797309601995358200', 'group_deleted': False, 'message_preview': 'Secret promo text 12345', 'status': 'awaiting_approval', 'scheduled_at': None, 'started_at'"
+ },
+ {
+  "id": "AL-10",
+  "tier": "S",
+  "desc": "when a send ends, the owner is told how it went in counts (sent, failed, skipped)",
+  "result": "FAIL",
+  "actual": ""
+ },
+ {
+  "id": "AL-11",
+  "tier": "M",
+  "desc": "these messages never contain phone numbers or the message text",
+  "result": "PASS",
+  "actual": "no messages"
+ },
+ {
+  "id": "AL-08",
+  "tier": "C",
+  "desc": "the log has a line when an alert was sent or could not be sent",
+  "result": "FAIL",
+  "actual": "none"
+ }
+]

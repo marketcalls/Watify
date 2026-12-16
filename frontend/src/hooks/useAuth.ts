@@ -1,7 +1,7 @@
 "use client";
 
 import useSWR from "swr";
-import { ApiError, auth, type MeResponse } from "@/lib/api";
+import { ApiError, auth, isUnreachable, type MeResponse } from "@/lib/api";
 
 const KEY = "/api/auth/me";
 
@@ -22,7 +22,12 @@ export function useAuth() {
     {
       revalidateOnFocus: true,
       dedupingInterval: 60_000,
-      shouldRetryOnError: false,
+      // A 401 resolves to null above, so only real failures land here. If the server simply does not
+      // answer (stopped, restarting), keep asking every 5 seconds; never treat that as being signed out.
+      shouldRetryOnError: true,
+      onErrorRetry: (err, _key, _cfg, revalidate) => {
+        if (isUnreachable(err)) setTimeout(() => void revalidate(), 5000);
+      },
     }
   );
 
@@ -39,6 +44,7 @@ export function useAuth() {
     user: data ?? null,
     isLoading,
     isError: Boolean(error),
+    unreachable: isUnreachable(error),
     logout,
     refresh: () => mutate(),
   };

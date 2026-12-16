@@ -1,0 +1,307 @@
+[
+ {
+  "id": "setup.register",
+  "pass": true,
+  "note": "201"
+ },
+ {
+  "id": "setup.login",
+  "pass": true,
+  "note": "200"
+ },
+ {
+  "id": "K1 creating a key needs the password",
+  "pass": true,
+  "note": "401"
+ },
+ {
+  "id": "K2 secret is wfy_ and shown on creation",
+  "pass": true,
+  "note": "wfy_plL7"
+ },
+ {
+  "id": "K3 list never shows a secret",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "K4 only a hash is stored",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "K5 key works via X-API-Key and Bearer",
+  "pass": true,
+  "note": "200/200"
+ },
+ {
+  "id": "K6 a wrong key is refused",
+  "pass": true,
+  "note": "401"
+ },
+ {
+  "id": "K7 the retired WATIFY_API_KEY no longer works",
+  "pass": true,
+  "note": "401"
+ },
+ {
+  "id": "K8 a key cannot list keys (browser only)",
+  "pass": true,
+  "note": "403"
+ },
+ {
+  "id": "K9 a key cannot create keys",
+  "pass": true,
+  "note": "403"
+ },
+ {
+  "id": "K10 a key cannot reach the account routes",
+  "pass": true,
+  "note": "401"
+ },
+ {
+  "id": "K11 an unknown scope is refused",
+  "pass": true,
+  "note": "422"
+ },
+ {
+  "id": "K12 unknown scope refused",
+  "pass": true,
+  "note": "422"
+ },
+ {
+  "id": "K13 whoami shows the key's scopes",
+  "pass": true,
+  "note": "{'auth': 'key', 'name': 'Defaults', 'scopes': ['groups:read', 'jobs:read', 'wa:r"
+ },
+ {
+  "id": "K14 rotate: new key works, old key dead, scopes kept",
+  "pass": true,
+  "note": "201/401/200"
+ },
+ {
+  "id": "K15 an expired key is refused",
+  "pass": true,
+  "note": "401"
+ },
+ {
+  "id": "K16 revoked key stops at once",
+  "pass": true,
+  "note": "200/204/401"
+ },
+ {
+  "id": "K17 API docs page is behind the gate",
+  "pass": true,
+  "note": "401"
+ },
+ {
+  "id": "K18 scope catalogue served to the page",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "S1 read-only key cannot create a group",
+  "pass": true,
+  "note": "403"
+ },
+ {
+  "id": "S2 jobs:read key can list jobs",
+  "pass": true,
+  "note": "200"
+ },
+ {
+  "id": "S3 no jobs:cancel scope -> 403",
+  "pass": true,
+  "note": "403"
+ },
+ {
+  "id": "S4 /api/send is refused to a key without send:create",
+  "pass": true,
+  "note": "403"
+ },
+ {
+  "id": "S5 test/to and unlink are browser-only",
+  "pass": true,
+  "note": "403/403"
+ },
+ {
+  "id": "S6 groups:write cannot delete (needs groups:delete)",
+  "pass": true,
+  "note": "201/403"
+ },
+ {
+  "id": "S7 without contacts:read phone numbers are hidden",
+  "pass": true,
+  "note": "91XXXXXX3210"
+ },
+ {
+  "id": "S8 with contacts:read the full number shows",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "S9 groups:delete key deletes a group",
+  "pass": true,
+  "note": "204"
+ },
+ {
+  "id": "P1 find by name ignores capitals",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "P2 unknown name -> empty list",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "P3 sync creates",
+  "pass": true,
+  "note": "200"
+ },
+ {
+  "id": "P4 sync is idempotent",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "P5 dry_run reports changes but writes nothing",
+  "pass": true,
+  "note": "{'created': 1, 'updated': 1, 'unchanged': 0, 'removed': 0, 'dry_run': True, 'con"
+ },
+ {
+  "id": "P6 sync matches by cleaned phone, renames, adds",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "P7 remove_missing makes the group equal the list",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "P8 one bad row rejects the whole sync",
+  "pass": true,
+  "note": "422"
+ },
+ {
+  "id": "P9 group size limit still enforced by sync",
+  "pass": true,
+  "note": "409"
+ },
+ {
+  "id": "P10 update a contact",
+  "pass": true,
+  "note": "200"
+ },
+ {
+  "id": "P11 duplicate number refused",
+  "pass": true,
+  "note": "409"
+ },
+ {
+  "id": "P12 empty update refused",
+  "pass": true,
+  "note": "422"
+ },
+ {
+  "id": "P13 delete contact",
+  "pass": true,
+  "note": "204"
+ },
+ {
+  "id": "P14 rename group",
+  "pass": true,
+  "note": "200"
+ },
+ {
+  "id": "C1 20 parallel adds to a 19-contact group: exactly one wins, no 500",
+  "pass": true,
+  "note": "1 ok, 19 full, others []"
+ },
+ {
+  "id": "J1 a key cannot cancel a job it did not create",
+  "pass": true,
+  "note": "201/403"
+ },
+ {
+  "id": "J2 the website can still cancel it",
+  "pass": true,
+  "note": "204"
+ },
+ {
+  "id": "J3 a key can delete a group once no messages are waiting",
+  "pass": true,
+  "note": "204"
+ },
+ {
+  "id": "J4 a key cannot delete a group with waiting messages",
+  "pass": true,
+  "note": "409"
+ },
+ {
+  "id": "W1 state hides QR and pair code from keys",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "W2 a key cannot start pairing",
+  "pass": true,
+  "note": "422"
+ },
+ {
+  "id": "W3 without a saved session a key cannot connect",
+  "pass": true,
+  "note": "409"
+ },
+ {
+  "id": "A1 audit records writes and denials",
+  "pass": true,
+  "note": "56"
+ },
+ {
+  "id": "A2 audit rows name the key",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "A3 a key cannot read the audit log",
+  "pass": true,
+  "note": "403"
+ },
+ {
+  "id": "D1 database runs in WAL mode",
+  "pass": true,
+  "note": "wal"
+ },
+ {
+  "id": "D2 one person once per group is a database rule",
+  "pass": true,
+  "note": "1"
+ },
+ {
+  "id": "L1 a wrong key on a write answers 401, not 403 (no oracle)",
+  "pass": true,
+  "note": "401"
+ },
+ {
+  "id": "L2 wrong keys answer 401 until the limit (10 in all, earlier ones counted), then 429",
+  "pass": true,
+  "note": "[401, 401, 401, 401, 401, 401, 401, 429, 429, 429]"
+ },
+ {
+  "id": "L3 after the limit even a correct key gets 429",
+  "pass": true,
+  "note": "429"
+ },
+ {
+  "id": "L4 the lock also covers writes",
+  "pass": true,
+  "note": "429"
+ },
+ {
+  "id": "L5 the website login is not affected",
+  "pass": true,
+  "note": "200"
+ }
+]

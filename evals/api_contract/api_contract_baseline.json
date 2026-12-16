@@ -1,0 +1,89 @@
+{
+ "results": [
+  {
+   "id": "AC-01",
+   "tier": "M",
+   "desc": "every error reply (401, 403, 404, 405, 409, 422) has the same envelope: error, detail, request_id",
+   "result": "FAIL",
+   "actual": "3 of 14 differ: {'422 empty name': (422, ('detail', 'request_id')), '422 wrong type': (422, ('detail', 'request_id')), '422 not json': (422, ('detail', 'request_id'))}"
+  },
+  {
+   "id": "AC-02",
+   "tier": "S",
+   "desc": "the `error` value is always a short machine code (lower-case words with underscores), never a sentence or a number",
+   "result": "FAIL",
+   "actual": "['404 unknown path', '405 wrong method', '422 empty name', '422 wrong type', '422 bad phone', '422 not json']"
+  },
+  {
+   "id": "AC-03",
+   "tier": "S",
+   "desc": "`detail` is always a plain text sentence a person or a bot can show",
+   "result": "FAIL",
+   "actual": "['422 empty name', '422 wrong type', '422 not json']"
+  },
+  {
+   "id": "AC-04",
+   "tier": "M",
+   "desc": "a 422 says `validation_error` and lists which fields are wrong, each with a message",
+   "result": "FAIL",
+   "actual": "{'detail': [{'type': 'string_too_short', 'loc': ['body', 'name'], 'msg': 'String should have at least 1 character', 'input': '', 'ctx': {'min_length': 1}}], 'request_id': '7c26e6786a4e5c15'}"
+  },
+  {
+   "id": "AC-05",
+   "tier": "C",
+   "desc": "the request id in the body matches the X-Request-ID header",
+   "result": "PASS",
+   "actual": "all match"
+  },
+  {
+   "id": "AC-06",
+   "tier": "S",
+   "desc": "an unknown /api path and a wrong method answer in the same JSON envelope, not plain text",
+   "result": "PASS",
+   "actual": "(404, 405)"
+  },
+  {
+   "id": "AC-07",
+   "tier": "S",
+   "desc": "the lock-out reply (429) uses the same envelope and says how long to wait",
+   "result": "PASS",
+   "actual": "(429, ['detail', 'error', 'request_id', 'retry_after'])"
+  },
+  {
+   "id": "OA-01",
+   "tier": "S",
+   "desc": "the document defines one shared error schema with error, detail and request_id",
+   "result": "FAIL",
+   "actual": "[]"
+  },
+  {
+   "id": "OA-02",
+   "tier": "M",
+   "desc": "every status the API actually returns when probed with an empty or unknown request is declared for that operation",
+   "result": "FAIL",
+   "actual": "11 of 38 operations: [('PATCH', '/api/keys/{key_id}', 404), ('DELETE', '/api/keys/{key_id}', 404), ('GET', '/api/groups/{group_id}', 404), ('DELETE', '/api/groups/{group_id}', 404), ('DELETE', '/api/groups/{group_id}/con"
+  },
+  {
+   "id": "OA-03",
+   "tier": "S",
+   "desc": "each declared 4xx/5xx response points at the shared error schema (not the framework's own)",
+   "result": "FAIL",
+   "actual": "34: [('POST', '/api/auth/register', '422'), ('POST', '/api/auth/login', '422'), ('POST', '/api/auth/refresh', '422'), ('GET', '/api/auth/me', '422')]"
+  },
+  {
+   "id": "OA-04",
+   "tier": "S",
+   "desc": "every operation that needs a sign-in or key declares 401",
+   "result": "FAIL",
+   "actual": "39 missing: [('patch', '/api/auth/profile'), ('get', '/api/keys/scopes'), ('get', '/api/keys'), ('post', '/api/keys')]"
+  },
+  {
+   "id": "OA-05",
+   "tier": "S",
+   "desc": "a bot can read the API description with its own key (no browser login), and nobody without a key or login can",
+   "result": "FAIL",
+   "actual": "key 403, none 401"
+  }
+ ],
+ "weighted": 19.2
+}

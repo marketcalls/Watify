@@ -1,3 +1,5 @@
+import { mutate } from "swr";
+
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE ?? "http://localhost:8000";
 
 export class ApiError extends Error {
@@ -26,9 +28,37 @@ async function parseBody(res: Response): Promise<unknown> {
   }
 }
 
+// Shown when the backend does not answer at all, instead of the browser's "Failed to fetch".
+export const UNREACHABLE =
+  "Cannot reach the Watify server. It may be stopped or restarting. Please try again in a moment.";
+
+export function isUnreachable(e: unknown): boolean {
+  return e instanceof ApiError && e.status === 0;
+}
+
+// The sign-in cookie lasts 15 minutes; a longer-lived one renews it. Ask for a new one (once at a time,
+// even if several requests fail together), so a page left open does not suddenly stop working.
+let refreshing: Promise<boolean> | null = null;
+function renewSignIn(): Promise<boolean> {
+  if (!refreshing) {
+    refreshing = fetch(`${API_BASE}/api/auth/refresh`, {
+      method: "POST",
+      credentials: "include",
+      headers: { "X-Requested-With": "XMLHttpRequest" },
+    })
+      .then((r) => r.ok)
+      .catch(() => false)
+      .finally(() => {
+        refreshing = null;
+      });
+  }
+  return refreshing;
+}
+
 export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
   const url = path.startsWith("http") ? path : `${API_BASE}${path}`;
-  const res = await fetch(url, {
+  const send = () =>
+    fetch(url, {
     ...init,
     // TKT-0034: cross-origin (3000 -> 8000) so cookies are not sent
     // by default. The backend auth gate (TKT-0025) requires the
@@ -48,12 +78,43 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
       ...(init?.headers ?? {}),
     },
   });
+  let res: Response;
+  try {
+    res = await send();
+  } catch {
+    // fetch only throws when no answer came back at all (server stopped, restarting or offline).
+    throw new ApiError(0, UNREACHABLE, null);
+  }
+  if (res.status === 401 && !path.startsWith("/api/auth/") && (await renewSignIn())) {
+    res = await send();
+  }
+  if (res.status === 401 && !path.startsWith("/api/auth/")) {
+    // The sign-in expired while the page was open. Tell the auth cache, so the
+    // page's route guard sends the user to the sign-in page, instead of the
+    // action failing with a vague error.
+    void mutate("/api/auth/me", null, { revalidate: false });
+  }
   if (!res.ok) {
     const body = await parseBody(res);
-    const message =
+    let message =
       typeof body === "object" && body && "error" in body
         ? String((body as { error: unknown }).error)
         : `HTTP ${res.status}`;
+    // A refused value comes as error "validation_error" with a sentence in `detail`: show the sentence.
+    if (res.status === 422 && typeof body === "object" && body) {
+      const d = (body as { detail?: unknown }).detail;
+      if (typeof d === "string" && d) message = d;
+    }
+    // "Busy" and "storage" errors come with a plain sentence that says to try again: show that, never the code.
+    if (res.status === 503 || res.status === 429) {
+      const detail = typeof body === "object" && body ? (body as { detail?: unknown }).detail : null;
+      message =
+        typeof detail === "string" && detail
+          ? detail
+          : res.status === 503
+            ? "The server is busy or cannot save right now. Nothing was changed; please try again in a moment."
+            : "Too many requests. Please wait a moment and try again.";
+    }
     throw new ApiError(res.status, message, body);
   }
   return (await parseBody(res)) as T;
@@ -124,12 +185,53 @@ export type WaState = {
   owner_phone: string | null;
   last_error: string | null;
   last_event_at: string | null;
+  // A linked device is saved: the app reconnects by itself after a restart.
+  session_saved?: boolean;
+  // Connection health: the link dropped when nobody asked it to.
+  link_lost?: boolean;
+  lost_since?: string | null;
+  problem_code?: "link_lost" | "relink_needed" | null;
+  problem?: string | null;
 };
 
 export type WaSendResult = {
   queued: boolean;
   target: "self" | "number";
   phone_redacted: string | null;
+};
+
+export type ApiKeyRead = {
+  id: number;
+  name: string;
+  prefix: string;
+  scopes: string[];
+  created_at: string;
+  expires_at: string | null;
+  last_used_at: string | null;
+  revoked_at: string | null;
+};
+export type ApiKeyCreated = ApiKeyRead & { secret: string };
+export type ScopeInfo = { name: string; description: string; available: boolean; default: boolean };
+export type AuditRow = {
+  id: number;
+  ts: string;
+  key_id: number | null;
+  key_name: string;
+  method: string;
+  path: string;
+  scope: string | null;
+  status: number;
+  ip: string;
+};
+
+export const apiKeys = {
+  list: () => api.get<ApiKeyRead[]>("/api/keys"),
+  scopes: () => api.get<ScopeInfo[]>("/api/keys/scopes"),
+  create: (b: { name: string; scopes: string[]; expires_in_days: number | null }) =>
+    api.post<ApiKeyCreated>("/api/keys", b),
+  rotate: (id: number) => api.post<ApiKeyCreated>(`/api/keys/${id}/rotate`, {}),
+  revoke: (id: number) => api.del<void>(`/api/keys/${id}`),
+  audit: () => api.get<AuditRow[]>("/api/audit?limit=50"),
 };
 
 export const wa = {
@@ -152,13 +254,29 @@ export type ContactRead = {
   name: string;
   phone_e164: string;
   created_at: string;
+  consent_source: string;
+  consent_at: string | null;
+  consent_note: string;
 };
+
+export const CONSENT_LABELS: Record<string, string> = {
+  signup_form: "Sign-up form",
+  in_person: "In person",
+  phone_call: "Phone call",
+  existing_customer: "Existing customer",
+  whatsapp_inquiry: "Asked on WhatsApp",
+  imported_with_consent: "Imported with consent",
+  other: "Other",
+};
+
+export type ContactSearchHit = ContactRead & { group_name: string };
 
 export type FriendGroupRead = {
   id: number;
   name: string;
   created_at: string;
   contact_count: number;
+  consent_missing: number;
 };
 
 export type FriendGroupDetail = {
@@ -181,12 +299,16 @@ export const groups = {
   create: (name: string) => api.post<FriendGroupRead>("/api/groups", { name }),
   rename: (id: number, name: string) => api.patch<FriendGroupRead>(`/api/groups/${id}`, { name }),
   remove: (id: number) => api.del<void>(`/api/groups/${id}`),
-  addContact: (id: number, name: string, phone: string) =>
-    api.post<ContactRead>(`/api/groups/${id}/contacts`, { name, phone }),
+  addContact: (id: number, name: string, phone: string, consent_source?: string) =>
+    api.post<ContactRead>(`/api/groups/${id}/contacts`, consent_source ? { name, phone, consent_source } : { name, phone }),
   removeContact: (id: number, contactId: number) =>
     api.del<void>(`/api/groups/${id}/contacts/${contactId}`),
   bulkAddContacts: (id: number, contacts: { name: string; phone: string }[]) =>
     api.post<BulkContactsResponse>(`/api/groups/${id}/contacts/bulk`, { contacts }),
+};
+
+export const contacts = {
+  search: (q: string) => api.get<ContactSearchHit[]>(`/api/contacts?q=${encodeURIComponent(q)}`),
 };
 
 export const GROUP_MAX = 20;
@@ -194,21 +316,26 @@ export const DEFAULT_MIN_DELAY_S = 3;
 export const DEFAULT_MAX_DELAY_S = 30;
 export const MAX_DELAY_S = 300;
 
-export type JobStatus = "pending" | "scheduled" | "running" | "completed" | "failed" | "cancelled";
+export type JobStatus = "pending" | "scheduled" | "running" | "completed" | "failed" | "cancelled" | "missed" | "awaiting_approval";
 
-export type AttemptStatus = "pending" | "sent" | "failed";
+export type AttemptStatus = "pending" | "sent" | "failed" | "skipped" | "unconfirmed";
 
 export type JobCounts = {
   total: number;
   pending: number;
   sent: number;
   failed: number;
+  skipped?: number;
+  // No answer from WhatsApp, or the app stopped mid-send: may or may not have arrived.
+  unconfirmed?: number;
 };
 
 export type SendJobRead = {
   id: number;
   group_id: number;
   group_name: string;
+  // The group has since been deleted; group_name is the name it had.
+  group_deleted?: boolean;
   message_preview: string;
   status: JobStatus;
   scheduled_at: string | null;
@@ -218,6 +345,11 @@ export type SendJobRead = {
   max_delay_s: number;
   created_at: string;
   counts: JobCounts;
+  api_key_name?: string | null;
+  approved_at?: string | null;
+  outcome?: "all_accepted" | "partly_accepted" | "none_accepted" | "unconfirmed" | "nothing_sent" | null;
+  // For a resend: the job whose failed recipients this one retries.
+  resend_of?: number | null;
 };
 
 export type SendAttemptRead = {
@@ -228,11 +360,13 @@ export type SendAttemptRead = {
   status: AttemptStatus;
   sent_at: string | null;
   error: string | null;
+  message_id?: string | null;
 };
 
 export type SendJobDetail = SendJobRead & {
   message: string;
   attempts: SendAttemptRead[];
+  resendable?: { failed: number; unconfirmed: number };
 };
 
 export type SendRequest = {
@@ -243,9 +377,18 @@ export type SendRequest = {
   max_delay_s: number;
 };
 
+export type JobsSummary = { sent_24h: number; jobs_24h: number; jobs_since: number | null };
+
 export const jobs = {
   list: () => api.get<SendJobRead[]>("/api/jobs"),
+  /** Exact counts from the database (the list is capped). `since` is a zone-aware time, e.g. the start of today. */
+  summary: (since?: string) =>
+    api.get<JobsSummary>(`/api/jobs/summary${since ? `?since=${encodeURIComponent(since)}` : ""}`),
   get: (id: number) => api.get<SendJobDetail>(`/api/jobs/${id}`),
   create: (body: SendRequest) => api.post<SendJobRead>("/api/send", body),
   cancel: (id: number) => api.del<void>(`/api/jobs/${id}`),
+  approve: (id: number) => api.post<SendJobRead>(`/api/jobs/${id}/approve`),
+  reject: (id: number) => api.post<SendJobRead>(`/api/jobs/${id}/reject`),
+  resend: (id: number, includeUnconfirmed = false) =>
+    api.post<SendJobRead>(`/api/jobs/${id}/resend`, { include_unconfirmed: includeUnconfirmed }),
 };

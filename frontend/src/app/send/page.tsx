@@ -1,11 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
+import ConfirmDialog from "@/components/ConfirmDialog";
 import EmptyState from "@/components/EmptyState";
 import RequireAuth from "@/components/RequireAuth";
 import { useGroups } from "@/hooks/useGroups";
-import { useJobs } from "@/hooks/useJobs";
+import { useJobActions } from "@/hooks/useJobs";
+import { useWaState } from "@/hooks/useWaState";
 import {
   ApiError,
   DEFAULT_MAX_DELAY_S,
@@ -13,6 +15,7 @@ import {
   MAX_DELAY_S,
   type SendJobRead,
 } from "@/lib/api";
+import { formatWithZone, zoneLabel } from "@/lib/timeZone";
 
 type Mode = "now" | "schedule";
 
@@ -36,7 +39,12 @@ export default function SendPage() {
 
 function SendInner() {
   const { list: groups, isLoading: groupsLoading } = useGroups();
-  const { createSend } = useJobs();
+  const { createSend } = useJobActions();
+  const { waState } = useWaState();
+  const ids = { group: useId(), message: useId(), when: useId() };
+  // Set synchronously so two submits in the same instant cannot both pass.
+  const inFlight = useRef(false);
+  const [confirming, setConfirming] = useState(false);
 
   const [groupId, setGroupId] = useState<number | "">("");
   const [message, setMessage] = useState("");
@@ -60,18 +68,31 @@ function SendInner() {
   );
 
   const rangeError = minDelay > maxDelay ? "Min delay must be <= max delay." : null;
+  const scheduledDate = mode === "schedule" ? new Date(scheduleAt) : null;
+  const scheduleError =
+    scheduledDate && (Number.isNaN(scheduledDate.getTime()) || scheduledDate.getTime() <= Date.now())
+      ? "Pick a time in the future."
+      : null;
+  const waNotReady = waState != null && waState.state !== "ready";
   const canSubmit =
     !submitting &&
     selectedGroup != null &&
     selectedGroup.contact_count > 0 &&
     message.trim().length > 0 &&
     rangeError == null &&
+    scheduleError == null &&
     minDelay >= 1 &&
     maxDelay <= MAX_DELAY_S;
 
-  async function onSubmit(e: React.FormEvent) {
+  function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!canSubmit || selectedGroup == null) return;
+    setConfirming(true); // nothing is sent until the person confirms
+  }
+
+  async function doSend() {
+    if (inFlight.current || selectedGroup == null) return;
+    inFlight.current = true;
     setError(null);
     setCreated(null);
     setSubmitting(true);
@@ -102,7 +123,9 @@ function SendInner() {
         setError("Could not create the send job.");
       }
     } finally {
+      inFlight.current = false;
       setSubmitting(false);
+      setConfirming(false);
     }
   }
 
@@ -115,22 +138,25 @@ function SendInner() {
         </p>
       </header>
 
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
       <form
         onSubmit={onSubmit}
-        className="space-y-5 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5"
+        className="space-y-5 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 shadow-sm"
       >
         <div className="space-y-1">
-          <label className="block text-xs uppercase tracking-wide text-zinc-500">Group</label>
+          <label htmlFor={ids.group} className="block text-xs uppercase tracking-wide text-zinc-600 dark:text-zinc-400">
+            Group
+          </label>
           {groupsLoading && groups.length === 0 ? (
-            <p className="text-sm text-zinc-500">Loading groups...</p>
+            <p className="text-sm text-zinc-600 dark:text-zinc-400">Loading groups...</p>
           ) : groups.length === 0 ? (
             <EmptyState
               title="No groups yet"
-              body="Create a friend group before composing a message."
+              body="Create a contact group before composing a message."
               cta={
                 <Link
                   href="/groups"
-                  className="inline-flex rounded-md bg-emerald-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-emerald-700"
+                  className="inline-flex rounded-md bg-emerald-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-emerald-800"
                 >
                   Go to Groups
                 </Link>
@@ -138,6 +164,7 @@ function SendInner() {
             />
           ) : (
             <select
+              id={ids.group}
               value={groupId === "" ? "" : String(groupId)}
               onChange={(e) => setGroupId(e.target.value === "" ? "" : Number(e.target.value))}
               className="w-full rounded-md border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-2 py-1.5 text-sm"
@@ -151,7 +178,7 @@ function SendInner() {
             </select>
           )}
           {selectedGroup != null && selectedGroup.contact_count === 0 && (
-            <p className="text-xs text-rose-600">
+            <p role="alert" className="text-xs text-rose-600 dark:text-rose-400">
               This group has no contacts yet. Add at least one in{" "}
               <Link href="/groups" className="underline">
                 Groups
@@ -162,8 +189,11 @@ function SendInner() {
         </div>
 
         <div className="space-y-1">
-          <label className="block text-xs uppercase tracking-wide text-zinc-500">Message</label>
+          <label htmlFor={ids.message} className="block text-xs uppercase tracking-wide text-zinc-600 dark:text-zinc-400">
+            Message
+          </label>
           <textarea
+            id={ids.message}
             value={message}
             onChange={(e) => setMessage(e.target.value)}
             rows={5}
@@ -171,12 +201,15 @@ function SendInner() {
             placeholder="Type the message you want to broadcast..."
             className="w-full rounded-md border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-sm font-mono"
           />
-          <div className="text-xs text-zinc-500 text-right">{message.length} / 4096</div>
+          <div className="text-xs text-zinc-600 dark:text-zinc-400 text-right">{message.length} / 4096</div>
         </div>
 
         <div className="space-y-2">
-          <label className="block text-xs uppercase tracking-wide text-zinc-500">When</label>
-          <div className="flex items-center gap-3">
+          <span id={`${ids.when}-h`} className="block text-xs uppercase tracking-wide text-zinc-600 dark:text-zinc-400">
+            When
+          </span>
+          {/* biome-ignore lint/a11y/useSemanticElements: a segmented control; a fieldset would add a border and padding */}
+          <div className="inline-flex rounded-lg border border-zinc-300 dark:border-zinc-700 p-0.5" role="group" aria-labelledby={`${ids.when}-h`}>
             <ModeButton active={mode === "now"} onClick={() => setMode("now")} label="Send Now" />
             <ModeButton
               active={mode === "schedule"}
@@ -185,19 +218,36 @@ function SendInner() {
             />
           </div>
           {mode === "schedule" && (
-            <input
-              type="datetime-local"
-              value={scheduleAt}
-              onChange={(e) => setScheduleAt(e.target.value)}
-              className="rounded-md border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-2 py-1.5 text-sm"
-            />
+            <div className="space-y-1">
+              <input
+                id={ids.when}
+                aria-label="Date and time to send"
+                aria-describedby={`${ids.when}-zone`}
+                type="datetime-local"
+                value={scheduleAt}
+                onChange={(e) => setScheduleAt(e.target.value)}
+                className="rounded-md border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-2 py-1.5 text-sm"
+              />
+              <p id={`${ids.when}-zone`} className="text-xs text-zinc-600 dark:text-zinc-400">
+                Time zone: <span className="font-medium">{zoneLabel(scheduledDate ?? new Date())}</span>{" "}
+                (this computer&apos;s zone)
+                {scheduledDate && !Number.isNaN(scheduledDate.getTime())
+                  ? ` — sends ${formatWithZone(scheduledDate)}`
+                  : ""}
+              </p>
+              {scheduleError && <p role="alert" className="text-xs text-rose-600 dark:text-rose-400">{scheduleError}</p>}
+            </div>
           )}
         </div>
 
-        <div className="space-y-1">
-          <label className="block text-xs uppercase tracking-wide text-zinc-500">
+        <details className="group rounded-lg border border-zinc-200 dark:border-zinc-800 px-3 py-2">
+          <summary className="cursor-pointer text-sm font-medium text-zinc-700 dark:text-zinc-300">
+            Pacing: {minDelay} to {maxDelay} seconds between people
+          </summary>
+          <div className="mt-3 space-y-1">
+          <span className="block text-xs uppercase tracking-wide text-zinc-600 dark:text-zinc-400">
             Per-recipient delay (seconds)
-          </label>
+          </span>
           <div className="flex items-center gap-2">
             <NumberField
               label="Min"
@@ -206,7 +256,7 @@ function SendInner() {
               min={1}
               max={MAX_DELAY_S}
             />
-            <span className="text-zinc-500">to</span>
+            <span className="text-zinc-600 dark:text-zinc-400">to</span>
             <NumberField
               label="Max"
               value={maxDelay}
@@ -215,12 +265,27 @@ function SendInner() {
               max={MAX_DELAY_S}
             />
           </div>
-          <p className="text-xs text-zinc-500">
+          <p className="text-xs text-zinc-600 dark:text-zinc-400">
             Each recipient gets a random delay between {minDelay} and {maxDelay} seconds before its
             send. One message at a time.
           </p>
-          {rangeError && <p className="text-xs text-rose-600">{rangeError}</p>}
-        </div>
+          {rangeError && <p role="alert" className="text-xs text-rose-600 dark:text-rose-400">{rangeError}</p>}
+          </div>
+        </details>
+
+        {waNotReady && (
+          <div
+            role="status"
+            className="rounded-md border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950 p-3 text-xs text-amber-800 dark:text-amber-200"
+          >
+            WhatsApp is not connected right now ({waState?.state}). Messages will fail unless it
+            reconnects within about 30 seconds.{" "}
+            <Link href="/connect" className="underline font-medium">
+              Open Connect
+            </Link>
+            .
+          </div>
+        )}
 
         {error && (
           <div className="rounded-md border border-rose-200 dark:border-rose-900 bg-rose-50 dark:bg-rose-950 p-3 text-xs text-rose-700 dark:text-rose-300">
@@ -229,7 +294,7 @@ function SendInner() {
         )}
 
         <div className="flex items-center justify-between gap-3">
-          <p className="text-xs text-zinc-500">
+          <p className="text-xs text-zinc-600 dark:text-zinc-400">
             {selectedGroup
               ? `Will dispatch to ${selectedGroup.contact_count} contact${
                   selectedGroup.contact_count === 1 ? "" : "s"
@@ -239,12 +304,66 @@ function SendInner() {
           <button
             type="submit"
             disabled={!canSubmit}
-            className="rounded-md bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700 disabled:bg-zinc-300 dark:disabled:bg-zinc-700 disabled:cursor-not-allowed"
+            className="rounded-md bg-emerald-700 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-800 disabled:bg-zinc-300 dark:disabled:bg-zinc-700 disabled:cursor-not-allowed"
           >
             {submitting ? "Submitting..." : mode === "now" ? "Send Now" : "Schedule send"}
           </button>
         </div>
       </form>
+
+      <aside aria-label="Message preview" className="space-y-3 lg:sticky lg:top-20">
+        <h2 className="text-sm font-semibold text-zinc-700 dark:text-zinc-300">Preview</h2>
+        <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-100 dark:bg-zinc-900 p-4">
+          <div className="ml-auto w-fit max-w-[92%] rounded-2xl rounded-tr-sm bg-emerald-100 dark:bg-emerald-900 px-3 py-2 text-sm text-zinc-900 dark:text-emerald-50 shadow-sm">
+            {message.trim() ? (
+              <p className="whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{message}</p>
+            ) : (
+              <p className="text-zinc-600 dark:text-emerald-200/80">Your message will look like this.</p>
+            )}
+            <div className="mt-1 text-right text-[11px] text-zinc-600 dark:text-emerald-200/80">
+              {mode === "now" ? "now" : scheduledDate && !Number.isNaN(scheduledDate.getTime()) ? formatWithZone(scheduledDate) : "scheduled"}
+            </div>
+          </div>
+        </div>
+        <ul className="space-y-1 text-xs text-zinc-600 dark:text-zinc-400">
+          <li>
+            Goes to{" "}
+            <span className="font-medium text-zinc-800 dark:text-zinc-200">
+              {selectedGroup ? `${selectedGroup.contact_count} ${selectedGroup.contact_count === 1 ? "person" : "people"} in ${selectedGroup.name}` : "no group yet"}
+            </span>
+          </li>
+          <li>One at a time, {minDelay} to {maxDelay} seconds apart.</li>
+          <li>People on your do-not-message list are skipped.</li>
+        </ul>
+      </aside>
+      </div>
+
+      <ConfirmDialog
+        open={confirming}
+        title={mode === "now" ? "Send this message now?" : "Schedule this message?"}
+        confirmLabel={mode === "now" ? "Send now" : "Schedule it"}
+        busy={submitting}
+        onConfirm={doSend}
+        onCancel={() => setConfirming(false)}
+      >
+        <p>
+          <span className="font-medium text-zinc-900 dark:text-zinc-100">
+            {selectedGroup?.contact_count} {selectedGroup?.contact_count === 1 ? "person" : "people"}
+          </span>{" "}
+          in &ldquo;{selectedGroup?.name}&rdquo;
+        </p>
+        <p>
+          {mode === "now"
+            ? "Right away."
+            : scheduledDate
+              ? `${formatWithZone(scheduledDate)} (${zoneLabel(scheduledDate)}).`
+              : ""}
+        </p>
+        <p className="rounded-md bg-zinc-100 dark:bg-zinc-950 p-2 font-mono text-xs whitespace-pre-wrap break-words">
+          {message.trim().length > 200 ? `${message.trim().slice(0, 200)}...` : message.trim()}
+        </p>
+        <p className="text-xs">WhatsApp messages cannot be recalled once sent.</p>
+      </ConfirmDialog>
 
       {created && (
         <div className="rounded-lg border border-emerald-200 dark:border-emerald-900 bg-emerald-50 dark:bg-emerald-950 p-5 text-sm text-emerald-800 dark:text-emerald-300">
@@ -276,10 +395,10 @@ function ModeButton({
     <button
       type="button"
       onClick={onClick}
-      className={`rounded-md px-3 py-1.5 text-sm font-medium border transition ${
+      className={`rounded-md px-4 py-1.5 text-sm font-medium transition ${
         active
-          ? "bg-emerald-600 text-white border-emerald-600"
-          : "bg-white dark:bg-zinc-950 text-zinc-700 dark:text-zinc-300 border-zinc-300 dark:border-zinc-700 hover:bg-zinc-50 dark:hover:bg-zinc-800"
+          ? "bg-emerald-700 text-white shadow-sm"
+          : "text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800"
       }`}
     >
       {label}
@@ -302,7 +421,7 @@ function NumberField({
 }) {
   return (
     <label className="flex items-center gap-1">
-      <span className="text-xs text-zinc-500">{label}</span>
+      <span className="text-xs text-zinc-600 dark:text-zinc-400">{label}</span>
       <input
         type="number"
         value={value}

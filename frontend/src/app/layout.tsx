@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import Toaster from "@/components/Toaster";
+import ConnectionBanner from "@/components/ConnectionBanner";
 import TopNav from "@/components/TopNav";
 
 const geistSans = Geist({
@@ -15,8 +16,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Watify",
-  description: "Single-user WhatsApp notification service",
+  title: { default: "Watify", template: "%s · Watify" },
+  description: "Send WhatsApp announcements to your contact groups",
 };
 
 // TKT-0057: two themes only (light + dark) with dark as the default.
@@ -40,8 +41,15 @@ export default function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
       <body className="min-h-full flex flex-col bg-zinc-50 dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100">
+        <a
+          href="#main"
+          className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded-md focus:bg-white focus:px-3 focus:py-2 focus:text-sm focus:text-zinc-900 focus:shadow dark:focus:bg-zinc-900 dark:focus:text-zinc-100"
+        >
+          Skip to content
+        </a>
         <TopNav />
-        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8">{children}</main>
+        <ConnectionBanner />
+        <main id="main" className="mx-auto w-full max-w-6xl flex-1 px-4 py-8">{children}</main>
         <Toaster />
       </body>
     </html>
