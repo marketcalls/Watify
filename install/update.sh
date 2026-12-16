@@ -29,6 +29,12 @@ SVC_GROUP=www-data
 
 [ "$(id -u)" -eq 0 ] || die "must be run as root (try: sudo $0)"
 [ -d "$APP_ROOT/.git" ] || die "no Watify install at $APP_ROOT -- run install.sh first"
+# After install/rollback.sh the code is pinned to an older release on purpose. This script moves to the
+# newest main, so it must not do that by accident.
+if [ -f "$APP_ROOT/.rolled_back" ] && [ "${FORCE_UPDATE:-0}" != "1" ]; then
+    die "this install was rolled back to $(head -n1 "$APP_ROOT/.rolled_back"). To move to the latest release anyway: sudo FORCE_UPDATE=1 $0"
+fi
+
 # backend/.env holds the secrets. If it is gone it is made again further down, once the dependencies are in.
 NEED_ENV=0
 if [ ! -f "$APP_ROOT/backend/.env" ]; then
@@ -40,6 +46,7 @@ START=$(date +%s)
 RUN_DIR=/run/watify
 BACKUP_DIR=/var/lib/watify-backups
 PREV=$(git -C "$APP_ROOT" rev-parse HEAD)
+PREV_NAME=$(git -C "$APP_ROOT" describe --tags --always 2>/dev/null || git -C "$APP_ROOT" rev-parse --short HEAD)
 
 step "backup before updating"
 # A bad release must never cost data: take a consistent snapshot first.
@@ -52,10 +59,11 @@ else
 fi
 
 step "git pull"
-echo "    previous version: $(git -C "$APP_ROOT" rev-parse --short "$PREV")  (roll back: git -C $APP_ROOT reset --hard $PREV, then restart)"
-git -C "$APP_ROOT" fetch --quiet origin
+echo "    previous version: $PREV_NAME ($(git -C "$APP_ROOT" rev-parse --short "$PREV"))  (go back: sudo $APP_ROOT/install/rollback.sh <release>, or git -C $APP_ROOT reset --hard $PREV, then restart)"
+git -C "$APP_ROOT" fetch --quiet --tags origin
 git -C "$APP_ROOT" reset --hard origin/main --quiet
-ok "at $(git -C "$APP_ROOT" rev-parse --short HEAD)"
+ok "at $(git -C "$APP_ROOT" describe --tags --always)"
+rm -f "$APP_ROOT/.rolled_back"
 
 step "backend deps"
 cd "$APP_ROOT/backend"
@@ -147,4 +155,5 @@ ok "ready"
 
 END=$(date +%s)
 echo
-echo "${C_BOLD}${C_GREEN}Watify updated in $((END - START))s${C_RESET}"
+echo "${C_BOLD}${C_GREEN}Watify updated to $(git -C "$APP_ROOT" describe --tags --always) in $((END - START))s${C_RESET}"
+echo "Was $PREV_NAME. To go back:  sudo $APP_ROOT/install/rollback.sh $PREV_NAME"

@@ -118,6 +118,18 @@ To deploy a new version on a host that's already provisioned:
 sudo bash install/update.sh
 ```
 
+### Updating and going back
+
+Every release has a version (shown by `/api/health`) and a git tag such as `v0.1.0`. What changed is in `CHANGELOG.md`. To make the next release: write the changes under `[Unreleased]` in `CHANGELOG.md`, run `python scripts/bump_version.py 0.2.0`, run the tests, commit and tag (the script prints the commands).
+
+```bash
+sudo bash install/update.sh              # take a backup, move to the newest release, restart, check
+sudo bash install/rollback.sh            # list releases and show which one is running
+sudo bash install/rollback.sh <release>  # go back to a release tag (for example v0.2.0) or a commit id; backup first, asks before it starts
+```
+
+Going back keeps `backend/.env`, the database and the WhatsApp session. Features added after that release stop working; their saved data stays in the database but is not used. After a rollback `update.sh` refuses to run (so a routine update cannot move you forward by accident) until you run `sudo FORCE_UPDATE=1 install/update.sh`. If the database is newer than the release you go back to knows, the app refuses to start and the script says so: come forward again, or restore the backup it took.
+
 After first `install.sh`, immediately open `https://your-domain/register` to claim the admin slot before the door closes.
 
 See **`docs/SECURITY.md`** for the public-deploy hardening checklist (UFW, Cloudflare-only ingress, SSH, backup, secret rotation).

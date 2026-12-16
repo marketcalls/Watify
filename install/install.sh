@@ -615,6 +615,7 @@ echo "  Backend logs         : journalctl -fu watify -- or $LOG_DIR/backend.log"
 echo "  Frontend logs        : journalctl -fu watify-frontend"
 echo "  Restart              : systemctl restart watify watify-frontend"
 echo "  Update to latest main: sudo $APP_ROOT/install/update.sh"
+echo "  Go back a release    : sudo $APP_ROOT/install/rollback.sh   (lists releases; then name one)"
 echo "  Backups              : $BACKUP_DIR (nightly); restore: backend/scripts/backup.py restore"
 echo "  Keep separately      : $APP_ROOT/backend/.env (holds the app secret; not in backups)"
 echo

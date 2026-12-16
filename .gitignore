@@ -22,6 +22,7 @@ pnpm-debug.log*
 
 # Env / secrets
 .env
+.rolled_back
 .env.*
 !.env.example
 
