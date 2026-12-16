@@ -33,7 +33,7 @@ from app.identity import fingerprint as app_fingerprint
 from app.identity import is_configured as identity_configured
 from app.limiter import limiter, rate_limit_handler
 from app.logging_setup import configure as configure_logging
-from app.routers import auth, groups, jobs, keys, whatsapp, optout, privacy as privacy_routes
+from app.routers import auth, contacts, groups, jobs, keys, whatsapp, optout, privacy as privacy_routes
 from app.scheduler import shutdown as scheduler_shutdown
 from app.scheduler import resume as scheduler_resume
 from app.scheduler import get_scheduler
@@ -403,6 +403,7 @@ app.include_router(keys.router)
 app.include_router(optout.router)
 app.include_router(keys.whoami_router)
 app.include_router(groups.router)
+app.include_router(contacts.router)
 app.include_router(whatsapp.router)
 app.include_router(jobs.router)
 app.include_router(privacy_routes.router)

@@ -42,6 +42,12 @@ class ContactRead(BaseModel):
     consent_note: str = ""
 
 
+class ContactSearchHit(ContactRead):
+    """A contact found by search, with the group it is in."""
+
+    group_name: str
+
+
 class FriendGroupRead(BaseModel):
     id: int
     name: str

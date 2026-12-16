@@ -269,6 +269,8 @@ export const CONSENT_LABELS: Record<string, string> = {
   other: "Other",
 };
 
+export type ContactSearchHit = ContactRead & { group_name: string };
+
 export type FriendGroupRead = {
   id: number;
   name: string;
@@ -303,6 +305,10 @@ export const groups = {
     api.del<void>(`/api/groups/${id}/contacts/${contactId}`),
   bulkAddContacts: (id: number, contacts: { name: string; phone: string }[]) =>
     api.post<BulkContactsResponse>(`/api/groups/${id}/contacts/bulk`, { contacts }),
+};
+
+export const contacts = {
+  search: (q: string) => api.get<ContactSearchHit[]>(`/api/contacts?q=${encodeURIComponent(q)}`),
 };
 
 export const GROUP_MAX = 20;

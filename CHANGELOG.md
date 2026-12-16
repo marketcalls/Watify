@@ -10,7 +10,8 @@ To make a release: write the changes under `[Unreleased]`, then run `python scri
 
 ## [Unreleased]
 
-Nothing yet.
+### Added
+- **Find a person.** The Groups page has a search box that looks through every group by part of a name or at least 3 digits of a number, shows which groups each match is in, and removes the person from one group (after a confirm). The same search is available to API keys with `contacts:read` as `GET /api/contacts?q=`.
 
 ## [0.1.0] - 2026-12-16
 

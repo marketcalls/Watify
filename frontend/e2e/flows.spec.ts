@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { type Cookie, expect, test, type Page } from "@playwright/test";
 
 // The main owner flows, in order, against a throwaway backend (see evals/e2e/run_e2e.sh). The first test
 // creates the owner account, so the database must start empty. No message is ever sent to WhatsApp: the
@@ -9,12 +9,23 @@ const GROUP = `e2e-crew-${Date.now() % 100000}`;
 
 test.describe.configure({ mode: "serial" });
 
+// The login route allows 5 sign-ins a minute. Sign in through the form once, then reuse that session's cookies,
+// so adding a test never trips the limit.
+let session: Cookie[] | null = null;
+
 async function signIn(page: Page) {
+  if (session) {
+    await page.context().addCookies(session);
+    await page.goto("/dashboard");
+    await expect(page).toHaveURL(/dashboard/);
+    return;
+  }
   await page.goto("/login");
   await page.getByLabel("Username").fill(USER);
   await page.getByLabel("Password").fill(PASS);
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page).toHaveURL(/dashboard/);
+  session = await page.context().cookies();
 }
 
 test("the first visit creates the owner account and opens the dashboard", async ({ page }) => {
@@ -54,6 +65,47 @@ test("a group is created and a person is added with a consent record", async ({ 
   await page.getByLabel("Phone", { exact: false }).first().fill("+919876500101");
   await page.getByRole("button", { name: "Add contact" }).click();
   await expect(page.getByText("Priya")).toBeVisible();
+});
+
+test("a person is found across groups by name and by number, and removed from one group", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/groups");
+  await page.getByText(GROUP, { exact: true }).first().click();
+  await page.getByLabel("Name", { exact: true }).fill("Findme Tester");
+  await page.getByLabel("Phone", { exact: false }).first().fill("+919876500202");
+  await page.getByRole("button", { name: "Add contact" }).click();
+  await expect(page.getByText("Findme Tester").first()).toBeVisible();
+
+  const search = page.getByLabel("Find a person in any group");
+  await search.fill("findme");
+  const removeBtn = page.getByRole("button", { name: `Remove Findme Tester from ${GROUP}` });
+  await expect(removeBtn).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: /match/ })).toBeVisible();
+
+  await search.fill("98765 00202");
+  await expect(removeBtn).toBeVisible();
+
+  // Phone width: no sideways scrolling, and the buttons are at least 44 px tall (the UX loop's rule).
+  await page.setViewportSize({ width: 360, height: 640 });
+  await search.fill("findme");
+  await expect(removeBtn).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  expect((await removeBtn.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  expect((await page.getByRole("button", { name: `Open group ${GROUP}` }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await page.setViewportSize({ width: 1280, height: 720 });
+
+  await search.fill("zzzz-nobody");
+  await expect(page.getByText("Nobody matches.")).toBeVisible();
+
+  await search.fill("findme");
+  await removeBtn.click();
+  const dialog = page.getByRole("alertdialog");
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("button", { name: "Remove" }).click();
+  await expect(page.getByText("Nobody matches.")).toBeVisible();
+  // Priya, who was not searched for, is still in the group.
+  await search.fill("priya");
+  await expect(page.getByRole("button", { name: `Remove Priya from ${GROUP}` })).toBeVisible();
 });
 
 test("a send is scheduled for later through the confirm dialog and shows in history", async ({ page }) => {

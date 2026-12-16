@@ -4,6 +4,7 @@ import { useEffect, useId, useState } from "react";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import EmptyState from "@/components/EmptyState";
 import BulkAddModal from "@/components/groups/BulkAddModal";
+import FindPerson from "@/components/groups/FindPerson";
 import { toast } from "@/components/Toaster";
 import { formatPhone, initials } from "@/lib/format";
 import RequireAuth from "@/components/RequireAuth";
@@ -62,6 +63,8 @@ function GroupsInner() {
           Create contact groups of up to {GROUP_MAX} people each, such as a bootcamp batch or a webinar list.
         </p>
       </header>
+
+      <FindPerson onOpenGroup={setSelectedId} />
 
       <div className="grid grid-cols-1 lg:grid-cols-[280px_1fr] gap-4">
         <aside className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-4 space-y-3">
